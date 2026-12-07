@@ -16,6 +16,7 @@ import {
   type Question,
   type Section,
 } from "./inspire";
+import { ExportIcon, HeroScene, PenIcon, SparkIcon } from "./pixels";
 
 type Phase = "idle" | "analyzing" | "clarify" | "outline" | "drafting" | "done";
 type Toast = { text: string; kind: "ok" | "error" };
@@ -86,8 +87,13 @@ export function InspireMode(props: Props) {
   }, []);
 
   useEffect(() => {
+    if (opened) {
+      const el = scroller.current;
+      if (el) el.scrollTop = 0;
+      return;
+    }
     scrollToEnd();
-  }, [scrollToEnd, phase, draft.length, batch.length, qa.length, flags.length]);
+  }, [scrollToEnd, phase, draft.length, batch.length, qa.length, flags.length, opened]);
 
   const resetSession = useCallback(() => {
     runToken.current += 1;
@@ -137,7 +143,7 @@ export function InspireMode(props: Props) {
     setBatch([]);
     setPaused(false);
     setStreaming(false);
-    setNote("从文稿列表打开。要改正文，点下面的「转入创作」。");
+    setNote("从本地文稿库打开。可以导出，也可以转入创作继续改。");
     setOpened(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openedDoc?.nonce]);
@@ -356,6 +362,11 @@ export function InspireMode(props: Props) {
       <div className="jf-chat" ref={scroller}>
         {phase === "idle" ? (
           <div className="jf-hero">
+            <div className="jf-hero-copy">
+            <div className="jf-hero-eyebrow">
+              <span className="jf-hero-pulse" />
+              灵感模式 · 一句话起稿
+            </div>
             <h1>你想写点什么？</h1>
             <p className="jf-hero-sub">给一个主题、一句想法，或者半篇没写完的稿子。</p>
             <div className="jf-hero-box">
@@ -387,6 +398,15 @@ export function InspireMode(props: Props) {
                 </button>
               ))}
             </div>
+            </div>
+            <div className="jf-hero-art" aria-hidden="true">
+              <div className="jf-hero-glow" />
+              <HeroScene width={252} />
+              <span className="jf-hero-caption">
+                <i />
+                一页一页，把想法写完
+              </span>
+            </div>
           </div>
         ) : (
           <div className="jf-thread">
@@ -412,7 +432,9 @@ export function InspireMode(props: Props) {
             ) : (
               <div className="jf-turn">
                 <div className="jf-avatar">笺</div>
-                <div className="jf-bubble jf-bubble-quiet">先读一遍题目，想清楚再问。</div>
+                <div className="jf-bubble jf-bubble-quiet">
+                  {opened ? "从本地文稿库打开。要改正文，翻到文末点「转入创作」。" : "先读一遍题目，想清楚再问。"}
+                </div>
               </div>
             )}
 
@@ -567,12 +589,15 @@ export function InspireMode(props: Props) {
                   ) : (
                     <div className="jf-actions">
                       <button className="jf-primary" type="button" onClick={() => void exportDoc()}>
+                        <ExportIcon />
                         导出文件
                       </button>
                       <button className="jf-ghost" type="button" onClick={() => onTransfer(draft, title)}>
+                        <PenIcon />
                         转入创作
                       </button>
                       <button className="jf-ghost" type="button" onClick={resetSession}>
+                        <SparkIcon />
                         写下一篇
                       </button>
                     </div>

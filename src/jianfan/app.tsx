@@ -22,6 +22,7 @@ import {
 } from "./api";
 import { InspireMode, type OpenedDoc } from "./inspire-mode";
 import { selectionMessages, toPlainText, type EditAction } from "./inspire";
+import { CloseIcon, DeskScene, FolderIcon, GearIcon, LogoMark, PenIcon, PlusIcon, SparkIcon } from "./pixels";
 
 type Mode = "inspire" | "studio";
 type Toast = { text: string; kind: "ok" | "error" };
@@ -243,6 +244,10 @@ export function App() {
                   </ul>
                   <p className="jf-muted">替换后可以撤销一次，回到动手前。</p>
                 </div>
+                <div className="jf-panel-art" aria-hidden="true">
+                  <DeskScene width={118} />
+                  <span>选中一段 · 保留你的语气</span>
+                </div>
               </div>
             </aside>
           </>
@@ -453,6 +458,9 @@ function StudioPane({
     return (
       <div className="jf-studio-empty">
         <div className="jf-studio-card">
+          <div className="jf-studio-art" aria-hidden="true">
+            <DeskScene width={132} />
+          </div>
           <h2>创作区还没有稿子</h2>
           <p>在灵感模式写完一篇，点「转入创作」，稿子会变成 txt 出现在这里，可以直接改、选中改写。</p>
           <button className="jf-primary" type="button" onClick={onGoInspire}>
@@ -909,7 +917,8 @@ function ModeSwitch({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) => 
         className={mode === "inspire" ? "jf-switch-btn jf-switch-btn-on" : "jf-switch-btn"}
         onClick={() => onChange("inspire")}
       >
-        灵感
+        <SparkIcon />
+        <span>灵感</span>
       </button>
       <button
         type="button"
@@ -918,53 +927,15 @@ function ModeSwitch({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) => 
         className={mode === "studio" ? "jf-switch-btn jf-switch-btn-on" : "jf-switch-btn"}
         onClick={() => onChange("studio")}
       >
-        创作
+        <PenIcon />
+        <span>创作</span>
       </button>
     </div>
   );
 }
 
 function Logo() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true">
-      <path d="M16 4v18" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-      <path d="M16 6l9 12h-9z" fill="currentColor" opacity="0.9" />
-      <path d="M14 20h6l-2 5h-2z" fill="currentColor" opacity="0.5" />
-    </svg>
-  );
-}
-
-function GearIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <circle cx="12" cy="12" r="3" />
-      <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
-    </svg>
-  );
-}
-
-function PlusIcon() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M12 5v14M5 12h14" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function FolderIcon() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-    </svg>
-  );
-}
-
-function CloseIcon() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
-    </svg>
-  );
+  return <LogoMark size={24} />;
 }
 
 
