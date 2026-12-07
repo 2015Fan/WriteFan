@@ -10,6 +10,7 @@ import {
   pickFolder,
   readDoc,
   saveConnection,
+  saveNewText,
   saveText,
   setActive,
   testConnection,
@@ -277,6 +278,7 @@ function StudioPane({
   const latest = useRef("");
   const areaRef = useRef<HTMLTextAreaElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
+  const fileRef = useRef("");
   const seq = useRef(0);
 
   type Spot = { x: number; y: number; start: number; end: number };
@@ -299,6 +301,7 @@ function StudioPane({
     seq.current += 1;
     setText(doc.text);
     latest.current = doc.text;
+    fileRef.current = doc.path ?? "";
     setStatus(doc.fresh ? "dirty" : "saved");
     setPath(doc.path ?? "");
     setBar(null);
@@ -314,7 +317,11 @@ function StudioPane({
     try {
       const dir = await creativeDir();
       const safe = doc.title.replace(/[\\/:*?"<>|]/g, "_").slice(0, 40) || "未命名";
-      const saved = await saveText(`${dir}\\${safe}.txt`, latest.current);
+      const target = fileRef.current || `${dir}\\${safe}.txt`;
+      const saved = fileRef.current
+        ? await saveText(target, latest.current)
+        : await saveNewText(target, latest.current);
+      fileRef.current = saved;
       setPath(saved);
       setStatus("saved");
       onSaved();
@@ -943,6 +950,7 @@ function CloseIcon() {
     </svg>
   );
 }
+
 
 
 

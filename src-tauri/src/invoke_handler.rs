@@ -40,7 +40,7 @@ use commands::themes::{delete_theme, load_theme_css, save_theme_css};
 use crate::jianfan::{
     jf_cancel, jf_chat, jf_complete, jf_connections, jf_creative_dir, jf_delete_connection, jf_documents_dir,
     jf_export_txt, jf_has_key, jf_list_docs, jf_list_models, jf_pick_folder, jf_read_doc, jf_save_connection,
-    jf_save_doc, jf_save_temp, jf_save_text, jf_set_active, jf_test_connection,
+    jf_save_doc, jf_save_new_text, jf_save_temp, jf_save_text, jf_set_active, jf_test_connection,
 };
 
 pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 'static {
@@ -390,6 +390,7 @@ pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Sen
         jf_chat,
         jf_cancel,
         jf_save_text,
+        jf_save_new_text,
         jf_documents_dir,
         jf_complete,
         jf_list_docs,

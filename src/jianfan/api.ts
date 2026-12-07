@@ -298,8 +298,13 @@ export async function saveDoc(dir: string | null, title: string, markdown: strin
   return invoke<string>("jf_save_doc", { dir, title, markdown });
 }
 
-export async function saveTemp(dir: string | null, title: string, markdown: string): Promise<string> {
-  if (!isTauri) return "";
+/** 第一次把稿子存成文件：同名就自动加序号，避免覆盖旧稿。 */
+export async function saveNewText(path: string, text: string): Promise<string> {
+  if (!isTauri) return path;
+  return invoke<string>("jf_save_new_text", { path, text });
+}
+
+export async function saveTemp(dir: string | null, title: string, markdown: string): Promise<string> {  if (!isTauri) return "";
   return invoke<string>("jf_save_temp", { dir, title, markdown });
 }
 

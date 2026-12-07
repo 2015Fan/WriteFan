@@ -751,6 +751,30 @@ pub fn jf_save_text(path: String, text: String) -> Result<String, String> {
     Ok(p.to_string_lossy().to_string())
 }
 
+/// 第一次落盘时避开同名文件，返回真正写入的路径。
+#[tauri::command]
+pub fn jf_save_new_text(path: String, text: String) -> Result<String, String> {
+    let p = PathBuf::from(&path);
+    let parent = p.parent().map(PathBuf::from).unwrap_or_default();
+    std::fs::create_dir_all(&parent).map_err(|e| e.to_string())?;
+    let stem = p
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_else(|| "未命名".to_string());
+    let ext = p
+        .extension()
+        .map(|e| e.to_string_lossy().to_string())
+        .unwrap_or_else(|| "txt".to_string());
+    let mut candidate = p.clone();
+    let mut n = 2;
+    while candidate.exists() {
+        candidate = parent.join(format!("{stem} ({n}).{ext}"));
+        n += 1;
+    }
+    std::fs::write(&candidate, text).map_err(|e| e.to_string())?;
+    Ok(candidate.to_string_lossy().to_string())
+}
+
 // ---------------------------------------------------------------- M1：灵感链路
 
 #[derive(Serialize)]
