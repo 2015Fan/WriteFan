@@ -1,33 +1,25 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  chat,
   deleteConnection,
-  documentsDir,
   hasKey,
+  listDocs,
   listModels,
   loadStore,
+  pickFolder,
+  readDoc,
   saveConnection,
-  saveText,
   setActive,
   testConnection,
-  type ChatMessage,
   type Connection,
   type ConnectionInput,
+  type DocEntry,
   type StoreView,
   type TestStep,
 } from "./api";
+import { InspireMode, MarkdownLite, type OpenedDoc } from "./inspire-mode";
 
 type Mode = "inspire" | "studio";
-type Phase = "idle" | "writing" | "done";
-
-interface Bubble {
-  id: number;
-  role: "user" | "assistant";
-  content: string;
-}
-
-const SYSTEM_PROMPT =
-  "你是中文写作助手。用户给你一个主题或想法，你直接写出成稿：不要寒暄，不要解释写作过程，不要列提纲，直接给正文。默认写 2500 字左右；用户指定了字数就按要求写。用小标题分段，语言自然，不要堆砌形容词。";
+type Toast = { text: string; kind: "ok" | "error" };
 
 export function App() {
   const [mode, setMode] = useState<Mode>("inspire");
@@ -38,14 +30,12 @@ export function App() {
     completionTokens: 0,
   });
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [bubbles, setBubbles] = useState<Bubble[]>([]);
-  const [input, setInput] = useState("");
-  const [draft, setDraft] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [phase, setPhase] = useState<Phase>("idle");
-  const [toast, setToast] = useState<{ text: string; kind: "ok" | "error" } | null>(null);
-  const cancelRef = useRef<(() => void) | null>(null);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const [toast, setToast] = useState<Toast | null>(null);
+  const [docs, setDocs] = useState<DocEntry[]>([]);
+  const [workspace, setWorkspace] = useState<string | null>(null);
+  const [openedDoc, setOpenedDoc] = useState<OpenedDoc | null>(null);
+  const [newSession, setNewSession] = useState(0);
+  const [studioSeed, setStudioSeed] = useState<{ title: string; text: string } | null>(null);
 
   useEffect(() => {
     void loadStore().then(setStore).catch(() => undefined);
@@ -53,7 +43,7 @@ export function App() {
 
   useEffect(() => {
     if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 3600);
+    const timer = setTimeout(() => setToast(null), 4200);
     return () => clearTimeout(timer);
   }, [toast]);
 
@@ -62,85 +52,51 @@ export function App() {
     [store],
   );
 
-  const submit = useCallback(async () => {
-    const text = input.trim();
-    if (!text || busy) return;
-    if (!active) {
-      setSettingsOpen(true);
-      setToast({ text: "先在设置里添加一条连接", kind: "error" });
-      return;
-    }
-    const userBubble: Bubble = { id: Date.now(), role: "user", content: text };
-    setBubbles((prev) => [...prev, userBubble]);
-    setInput("");
-    setDraft("");
-    setPhase("writing");
-    setBusy(true);
+  const refreshDocs = useCallback(() => {
+    void listDocs(workspace)
+      .then(setDocs)
+      .catch(() => undefined);
+  }, [workspace]);
 
-    const messages: ChatMessage[] = [
-      { role: "system", content: SYSTEM_PROMPT },
-      { role: "user", content: text },
-    ];
-    let buffer = "";
+  useEffect(() => {
+    refreshDocs();
+  }, [refreshDocs]);
+
+  const chooseWorkspace = async () => {
     try {
-      const cancel = await chat({
-        connId: active.id,
-        messages,
-        onDelta: (piece) => {
-          buffer += piece;
-          setDraft(buffer);
-        },
-        onDone: () => {
-          setBubbles((prev) => [
-            ...prev,
-            {
-              id: Date.now() + 1,
-              role: "assistant",
-              content: `写完了，共 ${buffer.replace(/\s/g, "").length} 字。`,
-            },
-          ]);
-          setPhase("done");
-          setBusy(false);
-          cancelRef.current = null;
-        },
-        onError: (message) => {
-          setBubbles((prev) => [
-            ...prev,
-            { id: Date.now() + 2, role: "assistant", content: `生成失败：${message}` },
-          ]);
-          setPhase(draft ? "done" : "idle");
-          setBusy(false);
-          cancelRef.current = null;
-        },
-      });
-      cancelRef.current = cancel;
+      const dir = await pickFolder();
+      if (!dir) return;
+      setWorkspace(dir);
+      setOpenedDoc(null);
+      setNewSession((value) => value + 1);
+      setToast({ text: `工作区已切到 ${dir}`, kind: "ok" });
     } catch (error) {
-      setToast({ text: String(error), kind: "error" });
-      setBusy(false);
-      setPhase("idle");
+      setToast({ text: `选不了文件夹：${String(error)}`, kind: "error" });
     }
-  }, [active, busy, input, draft]);
-
-  const stop = () => {
-    cancelRef.current?.();
-    cancelRef.current = null;
-    setBusy(false);
-    setPhase(draft ? "done" : "idle");
   };
 
-  const exportDraft = async () => {
-    if (!draft.trim()) return;
-    const firstLine = draft.split("\n").find((line) => line.trim()) ?? "未命名";
-    const title = firstLine.replace(/^#+\s*/, "").slice(0, 40);
-    const stamp = new Date();
-    const date = `${stamp.getFullYear()}-${String(stamp.getMonth() + 1).padStart(2, "0")}-${String(
-      stamp.getDate(),
-    ).padStart(2, "0")}`;
-    const dir = await documentsDir();
-    const path = `${dir}\\${date} ${title.replace(/[\\/:*?"<>|]/g, "_")}.md`;
-    await saveText(path, draft);
-    setToast({ text: `已导出到 ${path}`, kind: "ok" });
+  const openDoc = async (doc: DocEntry) => {
+    try {
+      const text = await readDoc(doc.path);
+      setOpenedDoc({ path: doc.path, text, nonce: Date.now() });
+      setMode("inspire");
+    } catch (error) {
+      setToast({ text: `打不开：${String(error)}`, kind: "error" });
+    }
   };
+
+  const newDoc = () => {
+    setNewSession((value) => value + 1);
+    setOpenedDoc(null);
+    setMode("inspire");
+  };
+
+  const dateOf = (seconds: number) =>
+    seconds > 0
+      ? new Date(seconds * 1000).toLocaleDateString("zh-CN", { month: "2-digit", day: "2-digit" })
+      : "";
+
+  const workspaceName = workspace ? workspace.split(/[\\/]/).filter(Boolean).pop() : "";
 
   return (
     <div className="jf-app">
@@ -172,63 +128,78 @@ export function App() {
           <div className="jf-side-head">
             <span>{mode === "inspire" ? "文稿" : "文件"}</span>
             <div className="jf-side-actions">
-              <button className="jf-icon-btn" type="button" title="新建" onClick={() => setMode("inspire")}>
+              <button className="jf-icon-btn" type="button" title="新建" onClick={newDoc}>
                 <PlusIcon />
               </button>
               <button
                 className="jf-icon-btn"
                 type="button"
-                title="打开文件夹（M2）"
-                onClick={() => setToast({ text: "打开工作区在 M2 实现", kind: "error" })}
+                title={workspace ? `工作区：${workspace}` : "选择工作区"}
+                onClick={() => void chooseWorkspace()}
               >
                 <FolderIcon />
               </button>
             </div>
           </div>
           <div className="jf-side-list">
-            {bubbles.length === 0 ? (
+            {docs.length === 0 ? (
               <p className="jf-side-empty">写下第一篇，文稿会出现在这里。</p>
             ) : (
-              <div className="jf-side-item jf-side-item-active">
-                <span className="jf-side-item-title">
-                  {(bubbles.find((b) => b.role === "user")?.content ?? "未命名").slice(0, 18)}
-                </span>
-                <span className="jf-side-item-meta">{draft.replace(/\s/g, "").length} 字</span>
+              docs.map((doc) => (
+                <button
+                  key={doc.path}
+                  type="button"
+                  className={
+                    openedDoc?.path === doc.path ? "jf-side-item jf-side-item-active" : "jf-side-item"
+                  }
+                  onClick={() => void openDoc(doc)}
+                  title={doc.path}
+                >
+                  <span className="jf-side-item-title">{doc.name}</span>
+                  <span className="jf-side-item-meta">
+                    {dateOf(doc.updated)} · {doc.words} 字
+                  </span>
+                </button>
+              ))
+            )}
+          </div>
+          <div className="jf-side-foot" title={workspace ?? "默认目录"}>
+            {workspaceName ? `工作区 · ${workspaceName}` : "本地 · 默认文稿库"}
+          </div>
+        </aside>
+
+        {mode === "inspire" ? (
+          <InspireMode
+            conn={active}
+            workspace={workspace}
+            styleText=""
+            openedDoc={openedDoc}
+            newSession={newSession}
+            onNeedConnection={() => setSettingsOpen(true)}
+            onDocsChanged={refreshDocs}
+            onTransfer={(markdown, title) => {
+              setStudioSeed({ title, text: markdown });
+              setMode("studio");
+            }}
+            notify={setToast}
+          />
+        ) : (
+          <>
+            <main className="jf-main">
+              <div className="jf-pane" key="studio">
+                <StudioPane seed={studioSeed} />
               </div>
-            )}
-          </div>
-          <div className="jf-side-foot">本地 · 未同步</div>
-        </aside>
-
-        <main className="jf-main">
-          <div className="jf-pane" key={mode}>
-            {mode === "inspire" ? (
-              <InspirePane
-                bubbles={bubbles}
-                busy={busy}
-                phase={phase}
-                input={input}
-                setInput={setInput}
-                onSubmit={submit}
-                onStop={stop}
-                inputRef={inputRef}
-              />
-            ) : (
-              <StudioPane />
-            )}
-          </div>
-        </main>
-
-        <aside className="jf-right">
-          {mode === "inspire" ? (
-            <Workbench draft={draft} busy={busy} phase={phase} onExport={exportDraft} />
-          ) : (
-            <div className="jf-panel">
-              <div className="jf-panel-head">AI</div>
-              <div className="jf-panel-empty">打开一篇文稿后，选中文字就能改写。</div>
-            </div>
-          )}
-        </aside>
+            </main>
+            <aside className="jf-right">
+              <div className="jf-panel">
+                <div className="jf-panel-head">
+                  <span>AI</span>
+                </div>
+                <div className="jf-panel-empty">打开一篇文稿后，选中文字就能改写。</div>
+              </div>
+            </aside>
+          </>
+        )}
       </div>
 
       {settingsOpen ? (
@@ -247,159 +218,26 @@ export function App() {
   );
 }
 
-/* ------------------------------------------------------------------ 灵感 */
+/* ------------------------------------------------------------------ 创作 */
 
-function InspirePane(props: {
-  bubbles: Bubble[];
-  busy: boolean;
-  phase: Phase;
-  input: string;
-  setInput: (value: string) => void;
-  onSubmit: () => void;
-  onStop: () => void;
-  inputRef: React.RefObject<HTMLTextAreaElement | null>;
-}) {
-  const { bubbles, busy, phase, input, setInput, onSubmit, onStop, inputRef } = props;
-
-  if (bubbles.length === 0 && phase === "idle") {
+function StudioPane({ seed }: { seed: { title: string; text: string } | null }) {
+  if (seed) {
+    const body = seed.text.replace(/^#\s+.*(\r?\n)+/, "");
     return (
-      <div className="jf-hero">
-        <h1>你想写点什么？</h1>
-        <p className="jf-hero-sub">给一个主题、一句想法，或者半篇没写完的稿子。</p>
-        <div className="jf-hero-box">
-          <textarea
-            ref={inputRef}
-            value={input}
-            onChange={(event) => setInput(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-                event.preventDefault();
-                onSubmit();
-              }
-            }}
-            placeholder="例如：写一篇关于秋天的散文"
-            rows={3}
-            autoFocus
-          />
-          <div className="jf-hero-foot">
-            <span className="jf-kbd">Ctrl + Enter</span>
-            <button className="jf-primary" type="button" onClick={onSubmit} disabled={!input.trim()}>
-              开始写
-            </button>
-          </div>
+      <div className="jf-studio-preview">
+        <div className="jf-studio-head">
+          <h2>{seed.title}</h2>
+          <span className="jf-muted">{seed.text.replace(/\s/g, "").length} 字</span>
         </div>
-        <div className="jf-examples">
-          {["写一篇关于秋天的散文", "写一段产品发布会的开场白", "帮我写一封辞职邮件"].map((text) => (
-            <button key={text} type="button" className="jf-example" onClick={() => setInput(text)}>
-              {text}
-            </button>
-          ))}
+        <div className="jf-studio-body">
+          <MarkdownLite text={body} highlight="" />
         </div>
+        <p className="jf-muted jf-studio-note">
+          这是灵感模式转过来的稿子。M2 会把这里换成可编辑的正文，框选就能让 AI 改写。
+        </p>
       </div>
     );
   }
-
-  return (
-    <div className="jf-chat">
-      <div className="jf-chat-list">
-        {bubbles.map((bubble) => (
-          <div key={bubble.id} className={`jf-msg jf-msg-${bubble.role}`}>
-            <div className="jf-msg-role">{bubble.role === "user" ? "你" : "笺帆"}</div>
-            <div className="jf-msg-body">{bubble.content}</div>
-          </div>
-        ))}
-        {busy ? (
-          <div className="jf-msg jf-msg-assistant">
-            <div className="jf-msg-role">笺帆</div>
-            <div className="jf-msg-body jf-thinking">正在写 · 正文出现在右侧</div>
-          </div>
-        ) : null}
-      </div>
-      <div className="jf-composer">
-        <textarea
-          ref={inputRef}
-          value={input}
-          onChange={(event) => setInput(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-              event.preventDefault();
-              onSubmit();
-            }
-          }}
-          placeholder={busy ? "正在生成…" : "继续说，或者换个主题"}
-          rows={2}
-          disabled={busy}
-        />
-        <div className="jf-composer-foot">
-          <span className="jf-kbd">Ctrl + Enter</span>
-          {busy ? (
-            <button className="jf-ghost" type="button" onClick={onStop}>
-              停止
-            </button>
-          ) : (
-            <button className="jf-primary" type="button" onClick={onSubmit} disabled={!input.trim()}>
-              发送
-            </button>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function Workbench(props: {
-  draft: string;
-  busy: boolean;
-  phase: Phase;
-  onExport: () => void;
-}) {
-  const { draft, busy, phase, onExport } = props;
-  const chars = draft.replace(/\s/g, "").length;
-  const boxRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (boxRef.current) boxRef.current.scrollTop = boxRef.current.scrollHeight;
-  }, [draft]);
-
-  return (
-    <div className="jf-panel">
-      <div className="jf-panel-head">
-        <span>成稿</span>
-        <span className="jf-panel-meta">
-          {chars} 字{busy ? " · 生成中" : ""}
-        </span>
-      </div>
-      {draft ? (
-        <>
-          <div className="jf-draft" ref={boxRef}>
-            {draft}
-            {busy ? <span className="jf-caret" /> : null}
-          </div>
-          <div className="jf-panel-foot">
-            <button className="jf-ghost" type="button" onClick={onExport}>
-              导出文档
-            </button>
-            <button
-              className="jf-ghost"
-              type="button"
-              disabled={busy || phase !== "done"}
-              onClick={() => undefined}
-              title="M1 实现"
-            >
-              转入创作
-            </button>
-          </div>
-        </>
-      ) : (
-        <div className="jf-panel-empty">写出来的正文会出现在这里。</div>
-      )}
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ 创作 */
-
-function StudioPane() {
   return (
     <div className="jf-studio-empty">
       <div className="jf-studio-card">

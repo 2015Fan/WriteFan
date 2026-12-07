@@ -1,0 +1,251 @@
+import { chat, complete, type ChatMessage } from "./api";
+
+export interface Analysis {
+  genre: string;
+  targetWords: number;
+  assumptions: string[];
+  summary: string;
+}
+
+export interface Question {
+  q: string;
+  hint?: string;
+  options?: string[];
+}
+
+export interface Section {
+  title: string;
+  words: number;
+}
+
+export interface Flag {
+  quote: string;
+  reason: string;
+}
+
+export const DEFAULT_WORDS = 5000;
+
+const STYLE_RULE =
+  "读者是想写点东西的普通人。语言自然、具体，少形容词，不喊口号，不写“在这个快节奏的时代”这类空话。";
+
+/** 从模型输出里抠出第一段 JSON，容忍 ```json 围栏和前后废话。 */
+export function parseJsonLoose<T>(text: string): T {
+  const cleaned = text.replace(/```(?:json)?/gi, "").trim();
+  const starts = [cleaned.indexOf("{"), cleaned.indexOf("[")].filter((i) => i >= 0);
+  if (starts.length === 0) throw new Error("模型没有返回 JSON");
+  const start = Math.min(...starts);
+  const open = cleaned[start];
+  const close = open === "{" ? "}" : "]";
+  const end = cleaned.lastIndexOf(close);
+  if (end <= start) throw new Error("JSON 不完整");
+  return JSON.parse(cleaned.slice(start, end + 1)) as T;
+}
+
+async function ask(connId: string | null, messages: ChatMessage[], maxTokens = 1200): Promise<string> {
+  const out = await complete(connId, messages, maxTokens);
+  return out.text;
+}
+
+export async function analyzeTopic(
+  connId: string | null,
+  topic: string,
+  targetWords: number,
+): Promise<Analysis> {
+  const text = await ask(connId, [
+    {
+      role: "system",
+      content:
+        "你是中文写作策划。只输出一个 JSON 对象，不要解释、不要 Markdown。" +
+        '字段：{"genre":"文体","targetWords":数字,"assumptions":["假设1","假设2","假设3"],"summary":"一句话说清这篇要写什么"}。',
+    },
+    {
+      role: "user",
+      content: `主题或想法：${topic}\n目标字数：${targetWords}\n请判断文体，给出 3 条你会先假定成立的写作前提。`,
+    },
+  ]);
+  const raw = parseJsonLoose<Partial<Analysis>>(text);
+  return {
+    genre: raw.genre?.trim() || "随笔",
+    targetWords: Number(raw.targetWords) > 0 ? Number(raw.targetWords) : targetWords,
+    assumptions: (raw.assumptions ?? []).filter(Boolean).slice(0, 3),
+    summary: raw.summary?.trim() || topic,
+  };
+}
+
+export async function askQuestions(
+  connId: string | null,
+  topic: string,
+  analysis: Analysis,
+  known: { q: string; a: string }[],
+  count = 3,
+): Promise<Question[]> {
+  const knownText =
+    known.length === 0
+      ? "（还没有回答）"
+      : known.map((k) => `问：${k.q}\n答：${k.a || "跳过"}`).join("\n");
+  const text = await ask(connId, [
+    {
+      role: "system",
+      content:
+        "你在帮一个普通人把模糊的想法问清楚。只输出 JSON 数组，不要解释。" +
+        '每项：{"q":"问题","hint":"为什么问（≤20字）","options":["可能的回答1","回答2"]}。' +
+        "问题要具体、能直接影响正文，不要问“你想表达什么”这种空话。",
+    },
+    {
+      role: "user",
+      content: `主题：${topic}\n理解：${analysis.summary}\n已知：\n${knownText}\n请再问 ${count} 个最关键的问题。`,
+    },
+  ]);
+  const list = parseJsonLoose<Question[]>(text);
+  return (Array.isArray(list) ? list : [])
+    .filter((q) => q && typeof q.q === "string")
+    .slice(0, count)
+    .map((q) => ({
+      q: q.q.trim(),
+      hint: q.hint?.trim(),
+      options: (q.options ?? []).filter(Boolean).slice(0, 3),
+    }));
+}
+
+export async function makeOutline(
+  connId: string | null,
+  topic: string,
+  analysis: Analysis,
+  known: { q: string; a: string }[],
+  targetWords: number,
+): Promise<Section[]> {
+  const knownText =
+    known.length === 0
+      ? "（无）"
+      : known.map((k) => `问：${k.q}\n答：${k.a || "跳过"}`).join("\n");
+  const text = await ask(connId, [
+    {
+      role: "system",
+      content:
+        "你是中文写作策划。只输出 JSON：{\"sections\":[{\"title\":\"小节标题\",\"words\":数字}]}。" +
+        `分 5–7 节，字数合计约 ${targetWords}，每节 500–1200 字。标题要具体，不要“引言/结语”这类空标题。`,
+    },
+    {
+      role: "user",
+      content: `主题：${topic}\n文体：${analysis.genre}\n理解：${analysis.summary}\n问答：\n${knownText}\n请给出分节大纲。`,
+    },
+  ], 1500);
+  const raw = parseJsonLoose<{ sections?: Section[] }>(text);
+  const sections = (raw.sections ?? [])
+    .filter((s) => s && s.title)
+    .map((s) => ({ title: String(s.title).trim(), words: Number(s.words) || 700 }));
+  if (sections.length === 0) throw new Error("大纲为空，换个模型或重试");
+  return sections.slice(0, 8);
+}
+
+export function sectionsToText(sections: Section[]): string {
+  return sections.map((s, i) => `${i + 1}. ${s.title}（${s.words} 字）`).join("\n");
+}
+
+/** 用户改过的大纲：认「1. 标题（800 字）」，也认「## 标题 800」。 */
+export function textToSections(text: string): Section[] {
+  const out: Section[] = [];
+  for (const line of text.split(/\r?\n/)) {
+    const trimmed = line.trim().replace(/^[-*#\s]+/, "");
+    if (!trimmed) continue;
+    const match = trimmed.match(/^(\d+[.、)）]\s*)?(.+?)\s*[（(]\s*(\d+)\s*字?\s*[)）]\s*$/);
+    if (match) {
+      out.push({ title: match[2].trim(), words: Number(match[3]) });
+    } else {
+      out.push({ title: trimmed, words: 700 });
+    }
+  }
+  return out;
+}
+
+export async function writeSection(
+  connId: string | null,
+  input: {
+    topic: string;
+    analysis: Analysis;
+    outline: string;
+    section: Section;
+    index: number;
+    total: number;
+    previousTail: string;
+    written: string;
+    style: string;
+    onDelta: (text: string) => void;
+    onCancelReady?: (cancel: () => void) => void;
+  },
+): Promise<string> {
+  const style = input.style.trim()
+    ? `\n语气参考（只影响语气，不要照抄内容）：${input.style.trim()}`
+    : "";
+  const resume = input.written.trim()
+    ? `\n这一节已经写到：\n"""${input.written.slice(-500)}"""\n请接着往下写，不要重复已有内容。`
+    : "";
+  const messages: ChatMessage[] = [
+    {
+      role: "system",
+      content:
+        "你是中文写作者，直接写正文。不要解释、不要总结、不要列提纲。" +
+        STYLE_RULE +
+        style,
+    },
+    {
+      role: "user",
+      content:
+        `全文主题：${input.topic}\n文体：${input.analysis.genre}\n大纲：\n${input.outline}\n\n` +
+        `上一节结尾：${input.previousTail || "（这是第一节）"}\n` +
+        `现在只写第 ${input.index + 1}/${input.total} 节：${input.section.title}，约 ${input.section.words} 字。` +
+        `以小标题「## ${input.section.title}」开头，只写这一节。` +
+        resume,
+    },
+  ];
+
+  let text = input.written;
+  return new Promise<string>((resolve, reject) => {
+    void chat({
+      connId,
+      messages,
+      onDelta: (piece) => {
+        text += piece;
+        input.onDelta(piece);
+      },
+      onDone: () => resolve(text),
+      onError: (message) => reject(new Error(message)),
+    }).then((cancel) => {
+      input.onCancelReady?.(cancel);
+    });
+  });
+}
+
+export async function findFlags(connId: string | null, draft: string): Promise<Flag[]> {
+  const text = await ask(connId, [
+    {
+      role: "system",
+      content:
+        "你是事实核查编辑。只输出 JSON 数组，不要解释。每项：" +
+        '{"quote":"原文中连续的一句（必须逐字摘录，≤40字）","reason":"为什么需要核实（≤30字）"}。' +
+        "只挑真正需要核实的事实、数字、时间、引语；没有就输出 []。最多 6 条。",
+    },
+    { role: "user", content: `请标出这篇稿子里需要作者核实的句子：\n\n${draft.slice(0, 12000)}` },
+  ], 800);
+  const list = parseJsonLoose<Flag[]>(text);
+  return (Array.isArray(list) ? list : [])
+    .filter((f) => f && typeof f.quote === "string" && f.quote.trim())
+    .slice(0, 6)
+    .map((f) => ({ quote: f.quote.trim(), reason: (f.reason ?? "").trim() }));
+}
+
+export function composeMarkdown(title: string, sections: { title: string; text: string }[]): string {
+  const body = sections
+    .map((s) => (s.text.trim().startsWith("##") ? s.text.trim() : `## ${s.title}\n\n${s.text.trim()}`))
+    .join("\n\n");
+  return `# ${title}\n\n${body}\n`;
+}
+
+export function countWords(text: string): number {
+  return text.replace(/\s/g, "").length;
+}
+
+export function titleFromMarkdown(markdown: string, fallback: string): string {
+  const line = markdown.split(/\r?\n/).find((l) => l.trim());
+  return line ? line.replace(/^#+\s*/, "").trim().slice(0, 40) || fallback : fallback;
+}

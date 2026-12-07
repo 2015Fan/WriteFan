@@ -199,3 +199,87 @@ export async function documentsDir(): Promise<string> {
   if (!isTauri) return "C:\\Users\\Fan\\Documents\\笺帆\\灵感";
   return invoke<string>("jf_documents_dir");
 }
+
+/* ------------------------------------------------------------------ M1：补全与文稿 */
+
+export interface CompleteOut {
+  text: string;
+  promptTokens: number;
+  completionTokens: number;
+}
+
+/** 非流式补全，理解/提问/大纲/标疑用。 */
+export async function complete(
+  connId: string | null,
+  messages: ChatMessage[],
+  maxTokens = 2048,
+): Promise<CompleteOut> {
+  if (!isTauri) {
+    await new Promise((r) => setTimeout(r, 500));
+    const all = messages.map((m) => m.content).join("\n");
+    let text = MOCK_JSON;
+    if (all.includes("sections")) {
+      text = JSON.stringify({
+        sections: [
+          { title: "风从屋檐下来", words: 800 },
+          { title: "巷口的银杏", words: 900 },
+          { title: "午后的茶", words: 800 },
+          { title: "傍晚的声音", words: 900 },
+          { title: "秋天很短", words: 700 },
+        ],
+      });
+    } else if (all.includes("JSON 数组") && all.includes("问")) {
+      text = JSON.stringify([
+        { q: "这篇写给谁看？", hint: "决定语气", options: ["自己", "公众号读者", "朋友"] },
+        { q: "你最想写秋天的哪个时刻？", hint: "决定结构", options: ["清晨", "午后", "傍晚"] },
+        { q: "结尾要不要落到人身上？", hint: "决定收束", options: ["落到人", "只写景"] },
+      ]);
+    } else if (all.includes("核实")) {
+      text = JSON.stringify([
+        { quote: "卖早点的推着车经过", reason: "确认这种摊子是否还存在" },
+      ]);
+    }
+    return { text, promptTokens: 0, completionTokens: 120 };
+  }
+  return invoke<CompleteOut>("jf_complete", { connId, messages, maxTokens });
+}
+
+export interface DocEntry {
+  name: string;
+  path: string;
+  words: number;
+  updated: number;
+}
+
+export async function listDocs(dir: string | null): Promise<DocEntry[]> {
+  if (!isTauri) return [];
+  return invoke<DocEntry[]>("jf_list_docs", { dir });
+}
+
+export async function readDoc(path: string): Promise<string> {
+  return invoke<string>("jf_read_doc", { path });
+}
+
+export async function saveDoc(dir: string | null, title: string, markdown: string): Promise<string> {
+  if (!isTauri) return `${dir ?? "文档\\笺帆\\灵感"}\\${title}.md`;
+  return invoke<string>("jf_save_doc", { dir, title, markdown });
+}
+
+export async function saveTemp(dir: string | null, title: string, markdown: string): Promise<string> {
+  if (!isTauri) return "";
+  return invoke<string>("jf_save_temp", { dir, title, markdown });
+}
+
+export async function exportTxt(dir: string | null, title: string, markdown: string): Promise<string> {
+  if (!isTauri) return `${dir ?? ""}\\笺帆导出\\${title}.txt`;
+  return invoke<string>("jf_export_txt", { dir, title, markdown });
+}
+
+export async function pickFolder(): Promise<string | null> {
+  if (!isTauri) return "C:\\Users\\Fan\\Documents\\我的写作";
+  return invoke<string | null>("jf_pick_folder");
+}
+
+/* ------------------------------------------------------------------ 预览用假 JSON */
+
+const MOCK_JSON = `{"genre":"散文","targetWords":5000,"assumptions":["写的是北方小城的秋天","作者是观察者而不是游客","结尾不抒情"],"summary":"用一天的时间写秋天的到来"}`;

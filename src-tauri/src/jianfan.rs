@@ -750,3 +750,381 @@ pub fn jf_save_text(path: String, text: String) -> Result<String, String> {
     std::fs::write(&p, text).map_err(|e| e.to_string())?;
     Ok(p.to_string_lossy().to_string())
 }
+
+// ---------------------------------------------------------------- M1：灵感链路
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CompleteOut {
+    pub text: String,
+    pub prompt_tokens: u64,
+    pub completion_tokens: u64,
+}
+
+/// 非流式补全：理解、提问、大纲、标疑这些小请求走这里。
+#[tauri::command]
+pub async fn jf_complete(
+    app: AppHandle,
+    conn_id: Option<String>,
+    messages: Vec<ChatMessage>,
+    max_tokens: Option<u32>,
+) -> Result<CompleteOut, String> {
+    let store = load_store(&app);
+    let id = conn_id.unwrap_or_else(|| store.active_id.clone());
+    let conn = store
+        .connections
+        .iter()
+        .find(|c| c.id == id)
+        .cloned()
+        .ok_or("还没有可用的连接，请先在设置里添加")?;
+    let key = get_key(&app, &conn.id).ok_or("这条连接还没有填写 API Key")?;
+    let http = client(&conn.proxy)?;
+    let max = max_tokens.unwrap_or(4096).min(8192);
+
+    let body = if conn.protocol == "anthropic" {
+        let system: Vec<&str> = messages
+            .iter()
+            .filter(|m| m.role == "system")
+            .map(|m| m.content.as_str())
+            .collect();
+        let mut body = json!({
+            "model": conn.model,
+            "max_tokens": max,
+            "messages": messages.iter().filter(|m| m.role != "system")
+                .map(|m| json!({ "role": m.role, "content": m.content }))
+                .collect::<Vec<_>>(),
+        });
+        if !system.is_empty() {
+            body["system"] = json!(system.join("\n"));
+        }
+        body
+    } else {
+        json!({
+            "model": conn.model,
+            "max_tokens": max,
+            "messages": messages.iter()
+                .map(|m| json!({ "role": m.role, "content": m.content }))
+                .collect::<Vec<_>>(),
+        })
+    };
+
+    let (status, value) = post_json(&http, &conn, &key, body).await?;
+    if status >= 400 {
+        return Err(format!("HTTP {status}: {}", short(&value)));
+    }
+
+    let (text, pt, ct) = if conn.protocol == "anthropic" {
+        let text = value["content"]
+            .as_array()
+            .map(|blocks| {
+                blocks
+                    .iter()
+                    .filter_map(|b| b["text"].as_str())
+                    .collect::<Vec<_>>()
+                    .join("")
+            })
+            .unwrap_or_default();
+        (
+            text,
+            value["usage"]["input_tokens"].as_u64().unwrap_or(0),
+            value["usage"]["output_tokens"].as_u64().unwrap_or(0),
+        )
+    } else {
+        let text = value["choices"][0]["message"]["content"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string();
+        (
+            text,
+            value["usage"]["prompt_tokens"].as_u64().unwrap_or(0),
+            value["usage"]["completion_tokens"].as_u64().unwrap_or(0),
+        )
+    };
+
+    if text.trim().is_empty() {
+        return Err(format!("模型没有返回内容：{}", short(&value)));
+    }
+
+    let mut store = load_store(&app);
+    store.prompt_tokens = store.prompt_tokens.saturating_add(pt);
+    store.completion_tokens = store.completion_tokens.saturating_add(ct);
+    let _ = save_store(&app, &store);
+
+    Ok(CompleteOut {
+        text,
+        prompt_tokens: pt,
+        completion_tokens: ct,
+    })
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocEntry {
+    pub name: String,
+    pub path: String,
+    pub words: u64,
+    pub updated: u64,
+}
+
+fn default_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(app
+        .path()
+        .document_dir()
+        .map_err(|e| e.to_string())?
+        .join("笺帆")
+        .join("灵感"))
+}
+
+fn resolve_dir(app: &AppHandle, dir: Option<String>) -> Result<PathBuf, String> {
+    let chosen = dir.unwrap_or_default();
+    let path = if chosen.trim().is_empty() {
+        default_dir(app)?
+    } else {
+        PathBuf::from(chosen)
+    };
+    std::fs::create_dir_all(&path).map_err(|e| e.to_string())?;
+    Ok(path)
+}
+
+fn count_words(text: &str) -> u64 {
+    text.chars().filter(|c| !c.is_whitespace()).count() as u64
+}
+
+fn safe_name(title: &str) -> String {
+    let cleaned: String = title
+        .chars()
+        .map(|c| match c {
+            '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => '_',
+            c => c,
+        })
+        .collect();
+    let trimmed = cleaned.trim().trim_matches('.');
+    if trimmed.is_empty() {
+        "未命名".to_string()
+    } else {
+        trimmed.chars().take(40).collect()
+    }
+}
+
+#[tauri::command]
+pub fn jf_list_docs(app: AppHandle, dir: Option<String>) -> Result<Vec<DocEntry>, String> {
+    let folder = resolve_dir(&app, dir)?;
+    let mut out = Vec::new();
+    let Ok(entries) = std::fs::read_dir(&folder) else {
+        return Ok(out);
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("md") {
+            continue;
+        }
+        // 生成中的 .draft-xxx.md 不进文稿列表。
+        if path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .map(|n| n.starts_with('.'))
+            .unwrap_or(false)
+        {
+            continue;
+        }
+        let Ok(meta) = entry.metadata() else { continue };
+        let Ok(text) = std::fs::read_to_string(&path) else { continue };
+        let name = text
+            .lines()
+            .find(|l| !l.trim().is_empty())
+            .unwrap_or_default()
+            .trim_start_matches('#')
+            .trim()
+            .chars()
+            .take(40)
+            .collect::<String>();
+        let updated = meta
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        out.push(DocEntry {
+            name: if name.is_empty() {
+                path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default()
+            } else {
+                name
+            },
+            path: path.to_string_lossy().to_string(),
+            words: count_words(&text),
+            updated,
+        });
+    }
+    out.sort_by(|a, b| b.updated.cmp(&a.updated));
+    Ok(out)
+}
+
+#[tauri::command]
+pub fn jf_read_doc(path: String) -> Result<String, String> {
+    std::fs::read_to_string(&path).map_err(|e| e.to_string())
+}
+
+/// 成稿落盘：`YYYY-MM-DD 标题.md`，重名加序号。
+#[tauri::command]
+pub fn jf_save_doc(
+    app: AppHandle,
+    dir: Option<String>,
+    title: String,
+    markdown: String,
+) -> Result<String, String> {
+    let folder = resolve_dir(&app, dir)?;
+    let date = chrono::Local::now().format("%Y-%m-%d").to_string();
+    let base = format!("{date} {}", safe_name(&title));
+    let mut path = folder.join(format!("{base}.md"));
+    let mut n = 2;
+    while path.exists() {
+        path = folder.join(format!("{base} ({n}).md"));
+        n += 1;
+    }
+    std::fs::write(&path, markdown).map_err(|e| e.to_string())?;
+    Ok(path.to_string_lossy().to_string())
+}
+
+/// 生成中的临时稿，每节写完调用一次。
+#[tauri::command]
+pub fn jf_save_temp(
+    app: AppHandle,
+    dir: Option<String>,
+    title: String,
+    markdown: String,
+) -> Result<String, String> {
+    let folder = resolve_dir(&app, dir)?;
+    let path = folder.join(format!(".draft-{}.md", safe_name(&title)));
+    std::fs::write(&path, markdown).map_err(|e| e.to_string())?;
+    Ok(path.to_string_lossy().to_string())
+}
+
+fn strip_markdown(md: &str) -> String {
+    let mut out: Vec<String> = Vec::new();
+    for raw in md.lines() {
+        let line = raw.trim_end();
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            out.push(String::new());
+            continue;
+        }
+        // 表格分隔行与水平线
+        if trimmed.starts_with('|') {
+            let cells: Vec<&str> = trimmed
+                .trim_matches('|')
+                .split('|')
+                .map(|c| c.trim())
+                .collect();
+            if cells
+                .iter()
+                .all(|c| c.chars().all(|ch| ch == '-' || ch == ':' || ch.is_whitespace()))
+            {
+                continue;
+            }
+            out.push(cells.join("\t"));
+            continue;
+        }
+        if trimmed.chars().all(|c| c == '-' || c == '*' || c == '_') && trimmed.len() >= 3 {
+            continue;
+        }
+        let mut text = trimmed.trim_start_matches('#').trim_start().to_string();
+        if let Some(rest) = text.strip_prefix("> ") {
+            text = rest.to_string();
+        }
+        if let Some(rest) = text.strip_prefix("- ").or_else(|| text.strip_prefix("* ")) {
+            text = format!("· {rest}");
+        }
+        let final_line = strip_inline(&text);
+        out.push(final_line);
+    }
+    let mut text = out.join("\n");
+    while text.contains("\n\n\n") {
+        text = text.replace("\n\n\n", "\n\n");
+    }
+    text.trim().to_string()
+}
+
+/// 去掉行内链接、图片与强调标记（按字符处理，避免中文切片越界）。
+fn strip_inline(text: &str) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = String::new();
+    let mut i = 0;
+    while i < chars.len() {
+        if chars[i] == '!' && i + 1 < chars.len() && chars[i + 1] == '[' {
+            if let Some((alt, next)) = bracket(&chars, i + 1) {
+                out.push_str(&format!("[图片：{alt}]"));
+                i = next;
+                continue;
+            }
+        }
+        if chars[i] == '[' {
+            if let Some((label, next)) = bracket(&chars, i) {
+                out.push_str(&label);
+                i = next;
+                continue;
+            }
+        }
+        out.push(chars[i]);
+        i += 1;
+    }
+    out.replace("**", "").replace('`', "").replace("~~", "")
+}
+
+/// `chars[start] == '['`：返回方括号里的文字与 `](...)` 之后的位置。
+fn bracket(chars: &[char], start: usize) -> Option<(String, usize)> {
+    let mut end = start + 1;
+    while end < chars.len() && chars[end] != ']' {
+        if chars[end] == '\n' {
+            return None;
+        }
+        end += 1;
+    }
+    if end + 1 >= chars.len() || chars[end + 1] != '(' {
+        return None;
+    }
+    let mut close = end + 2;
+    while close < chars.len() && chars[close] != ')' {
+        if chars[close] == '\n' {
+            return None;
+        }
+        close += 1;
+    }
+    if close >= chars.len() {
+        return None;
+    }
+    let label: String = chars[start + 1..end].iter().collect();
+    Some((label, close + 1))
+}
+
+/// 导出纯文本：与成稿同级的 `笺帆导出/标题.txt`。
+#[tauri::command]
+pub fn jf_export_txt(
+    app: AppHandle,
+    dir: Option<String>,
+    title: String,
+    markdown: String,
+) -> Result<String, String> {
+    let folder = resolve_dir(&app, dir)?.join("笺帆导出");
+    std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+    let base = safe_name(&title);
+    let mut path = folder.join(format!("{base}.txt"));
+    let mut n = 2;
+    while path.exists() {
+        path = folder.join(format!("{base} ({n}).txt"));
+        n += 1;
+    }
+    std::fs::write(&path, strip_markdown(&markdown)).map_err(|e| e.to_string())?;
+    Ok(path.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+pub async fn jf_pick_folder(window: tauri::WebviewWindow) -> Option<String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::dialogs::window_file_dialog(&window)
+            .blocking_pick_folder()
+            .map(|p| p.to_string())
+    })
+    .await
+    .ok()
+    .flatten()
+}
