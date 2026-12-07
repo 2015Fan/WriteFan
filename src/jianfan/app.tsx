@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  creativeDir,
   deleteConnection,
   hasKey,
   listDocs,
@@ -8,6 +9,7 @@ import {
   pickFolder,
   readDoc,
   saveConnection,
+  saveText,
   setActive,
   testConnection,
   type Connection,
@@ -16,10 +18,12 @@ import {
   type StoreView,
   type TestStep,
 } from "./api";
-import { InspireMode, MarkdownLite, type OpenedDoc } from "./inspire-mode";
+import { InspireMode, type OpenedDoc } from "./inspire-mode";
+import { toPlainText } from "./inspire";
 
 type Mode = "inspire" | "studio";
 type Toast = { text: string; kind: "ok" | "error" };
+type StudioDoc = { title: string; text: string; nonce: number };
 
 export function App() {
   const [mode, setMode] = useState<Mode>("inspire");
@@ -35,7 +39,7 @@ export function App() {
   const [workspace, setWorkspace] = useState<string | null>(null);
   const [openedDoc, setOpenedDoc] = useState<OpenedDoc | null>(null);
   const [newSession, setNewSession] = useState(0);
-  const [studioSeed, setStudioSeed] = useState<{ title: string; text: string } | null>(null);
+  const [studioDoc, setStudioDoc] = useState<StudioDoc | null>(null);
 
   useEffect(() => {
     void loadStore().then(setStore).catch(() => undefined);
@@ -53,10 +57,15 @@ export function App() {
   );
 
   const refreshDocs = useCallback(() => {
-    void listDocs(workspace)
-      .then(setDocs)
-      .catch(() => undefined);
-  }, [workspace]);
+    void (async () => {
+      try {
+        const dir = mode === "studio" ? await creativeDir() : workspace;
+        setDocs(await listDocs(dir));
+      } catch {
+        /* 列表刷不出来不影响写作 */
+      }
+    })();
+  }, [mode, workspace]);
 
   useEffect(() => {
     refreshDocs();
@@ -78,8 +87,11 @@ export function App() {
   const openDoc = async (doc: DocEntry) => {
     try {
       const text = await readDoc(doc.path);
-      setOpenedDoc({ path: doc.path, text, nonce: Date.now() });
-      setMode("inspire");
+      if (mode === "studio") {
+        setStudioDoc({ title: doc.name, text, nonce: Date.now() });
+      } else {
+        setOpenedDoc({ path: doc.path, text, nonce: Date.now() });
+      }
     } catch (error) {
       setToast({ text: `打不开：${String(error)}`, kind: "error" });
     }
@@ -123,7 +135,7 @@ export function App() {
         </div>
       </header>
 
-      <div className="jf-body">
+      <div className={`jf-body jf-body-${mode}`}>
         <aside className="jf-side">
           <div className="jf-side-head">
             <span>{mode === "inspire" ? "文稿" : "文件"}</span>
@@ -143,24 +155,28 @@ export function App() {
           </div>
           <div className="jf-side-list">
             {docs.length === 0 ? (
-              <p className="jf-side-empty">写下第一篇，文稿会出现在这里。</p>
+              <p className="jf-side-empty">
+                {mode === "studio" ? "还没有稿子。从灵感模式「转入创作」过来的会出现在这里。" : "写下第一篇，文稿会出现在这里。"}
+              </p>
             ) : (
-              docs.map((doc) => (
-                <button
-                  key={doc.path}
-                  type="button"
-                  className={
-                    openedDoc?.path === doc.path ? "jf-side-item jf-side-item-active" : "jf-side-item"
-                  }
-                  onClick={() => void openDoc(doc)}
-                  title={doc.path}
-                >
-                  <span className="jf-side-item-title">{doc.name}</span>
-                  <span className="jf-side-item-meta">
-                    {dateOf(doc.updated)} · {doc.words} 字
-                  </span>
-                </button>
-              ))
+              docs.map((doc) => {
+                const activeRow =
+                  mode === "studio" ? studioDoc?.title === doc.name : openedDoc?.path === doc.path;
+                return (
+                  <button
+                    key={doc.path}
+                    type="button"
+                    className={activeRow ? "jf-side-item jf-side-item-active" : "jf-side-item"}
+                    onClick={() => void openDoc(doc)}
+                    title={doc.path}
+                  >
+                    <span className="jf-side-item-title">{doc.name}</span>
+                    <span className="jf-side-item-meta">
+                      {dateOf(doc.updated)} · {doc.words} 字
+                    </span>
+                  </button>
+                );
+              })
             )}
           </div>
           <div className="jf-side-foot" title={workspace ?? "默认目录"}>
@@ -178,7 +194,14 @@ export function App() {
             onNeedConnection={() => setSettingsOpen(true)}
             onDocsChanged={refreshDocs}
             onTransfer={(markdown, title) => {
-              setStudioSeed({ title, text: markdown });
+              const plain = toPlainText(markdown);
+              const lines = plain.split(/\r?\n/);
+              if (lines[0]?.trim() === title.trim()) lines.shift();
+              setStudioDoc({
+                title,
+                text: lines.join("\n").replace(/^\n+/, ""),
+                nonce: Date.now(),
+              });
               setMode("studio");
             }}
             notify={setToast}
@@ -187,7 +210,7 @@ export function App() {
           <>
             <main className="jf-main">
               <div className="jf-pane" key="studio">
-                <StudioPane seed={studioSeed} />
+                <StudioPane doc={studioDoc} onSaved={refreshDocs} />
               </div>
             </main>
             <aside className="jf-right">
@@ -220,33 +243,95 @@ export function App() {
 
 /* ------------------------------------------------------------------ 创作 */
 
-function StudioPane({ seed }: { seed: { title: string; text: string } | null }) {
-  if (seed) {
-    const body = seed.text.replace(/^#\s+.*(\r?\n)+/, "");
+function StudioPane({ doc, onSaved }: { doc: StudioDoc | null; onSaved: () => void }) {
+  const [text, setText] = useState("");
+  const [status, setStatus] = useState<"saved" | "dirty" | "saving" | "error">("saved");
+  const [path, setPath] = useState("");
+  const latest = useRef("");
+  const areaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (!doc) return;
+    setText(doc.text);
+    latest.current = doc.text;
+    setStatus("dirty");
+    setPath("");
+    areaRef.current?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc?.nonce]);
+
+  const save = useCallback(async () => {
+    if (!doc) return;
+    setStatus("saving");
+    try {
+      const dir = await creativeDir();
+      const safe = doc.title.replace(/[\\/:*?"<>|]/g, "_").slice(0, 40) || "未命名";
+      const saved = await saveText(`${dir}\\${safe}.txt`, latest.current);
+      setPath(saved);
+      setStatus("saved");
+      onSaved();
+    } catch {
+      setStatus("error");
+    }
+  }, [doc, onSaved]);
+
+  useEffect(() => {
+    if (!doc || status !== "dirty") return;
+    const timer = setTimeout(() => void save(), 1800);
+    return () => clearTimeout(timer);
+  }, [text, status, doc, save]);
+
+  if (!doc) {
     return (
-      <div className="jf-studio-preview">
-        <div className="jf-studio-head">
-          <h2>{seed.title}</h2>
-          <span className="jf-muted">{seed.text.replace(/\s/g, "").length} 字</span>
+      <div className="jf-studio-empty">
+        <div className="jf-studio-card">
+          <h2>打开一个文件夹开始</h2>
+          <p>左边会变成文件树。选中一段文字，就能扩写、缩写、润色、重写。</p>
+          <button className="jf-primary" type="button" disabled title="M2 实现">
+            选择工作区
+          </button>
+          <span className="jf-muted">从灵感模式「转入创作」也可以</span>
         </div>
-        <div className="jf-studio-body">
-          <MarkdownLite text={body} highlight="" />
-        </div>
-        <p className="jf-muted jf-studio-note">
-          这是灵感模式转过来的稿子。M2 会把这里换成可编辑的正文，框选就能让 AI 改写。
-        </p>
       </div>
     );
   }
+
   return (
-    <div className="jf-studio-empty">
-      <div className="jf-studio-card">
-        <h2>打开一个文件夹开始</h2>
-        <p>左边会变成文件树。选中一段文字，就能扩写、缩写、润色、重写。</p>
-        <button className="jf-primary" type="button" disabled title="M2 实现">
-          选择工作区
-        </button>
-        <span className="jf-muted">M2 开放</span>
+    <div className="jf-editor">
+      <div className="jf-editor-head">
+        <div className="jf-editor-title">
+          <span>{doc.title}</span>
+          <span className="jf-muted">{text.replace(/\s/g, "").length} 字</span>
+        </div>
+        <div className="jf-editor-actions">
+          <span className="jf-editor-status">
+            {status === "saved" ? "已保存" : status === "saving" ? "保存中…" : status === "error" ? "保存失败" : "未保存"}
+          </span>
+          <button className="jf-ghost" type="button" onClick={() => void save()}>
+            保存
+          </button>
+        </div>
+      </div>
+      <textarea
+        ref={areaRef}
+        className="jf-editor-area"
+        value={text}
+        spellCheck={false}
+        onChange={(event) => {
+          latest.current = event.target.value;
+          setText(event.target.value);
+          setStatus("dirty");
+        }}
+        onKeyDown={(event) => {
+          if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+            event.preventDefault();
+            void save();
+          }
+        }}
+      />
+      <div className="jf-editor-foot">
+        <span>{path || "会自动保存到 文档\\笺帆\\创作"}</span>
+        <span>Ctrl + S</span>
       </div>
     </div>
   );
@@ -607,3 +692,5 @@ function CloseIcon() {
     </svg>
   );
 }
+
+

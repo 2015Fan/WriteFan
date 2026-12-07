@@ -249,3 +249,31 @@ export function titleFromMarkdown(markdown: string, fallback: string): string {
   const line = markdown.split(/\r?\n/).find((l) => l.trim());
   return line ? line.replace(/^#+\s*/, "").trim().slice(0, 40) || fallback : fallback;
 }
+
+/** 灵感成稿转纯文本，给创作模式编辑用。 */
+export function toPlainText(markdown: string): string {
+  const lines = markdown.split(/\r?\n/).map((line) => {
+    const trimmed = line.trimEnd().trim();
+    if (!trimmed) return "";
+    if (trimmed.startsWith("|")) {
+      const cells = trimmed
+        .replace(/^\|/, "")
+        .replace(/\|$/, "")
+        .split("|")
+        .map((cell) => cell.trim());
+      if (cells.every((cell) => /^[-: ]*$/.test(cell))) return "";
+      return cells.join("\t");
+    }
+    if (/^[-*_]{3,}$/.test(trimmed)) return "";
+    let text = trimmed.replace(/^#+\s*/, "").replace(/^>\s?/, "");
+    text = text.replace(/^[-*]\s+/, "· ");
+    text = text
+      .replace(/!\[([^\]]*)\]\([^)]*\)/g, "[图片：$1]")
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+      .replace(/\*\*/g, "")
+      .replace(/`/g, "")
+      .replace(/~~/g, "");
+    return text;
+  });
+  return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}

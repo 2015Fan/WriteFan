@@ -1350,3 +1350,203 @@ button {
 .jf-studio-body {
   max-width: 720px;
 }
+
+/* ------------------------------------------------------------------ 对话流（灵感） */
+
+.jf-body-inspire {
+  grid-template-columns: 260px minmax(0, 1fr);
+}
+
+@media (max-width: 1100px) {
+  .jf-body-inspire {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+}
+
+.jf-main-chat {
+  padding: 0;
+}
+
+.jf-main-chat .jf-chat {
+  height: 100%;
+  overflow: auto;
+}
+
+.jf-thread {
+  max-width: 840px;
+  margin: 0 auto;
+  padding: 30px 28px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.jf-turn {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.jf-turn-user {
+  justify-content: flex-end;
+}
+
+.jf-avatar {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 600;
+  user-select: none;
+}
+
+.jf-bubble {
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  max-width: 720px;
+  min-width: 0;
+}
+
+.jf-bubble-user {
+  background: var(--accent-soft);
+  border-color: transparent;
+  max-width: 560px;
+  white-space: pre-wrap;
+  line-height: 1.7;
+  font-size: 14.5px;
+}
+
+.jf-bubble-quiet {
+  background: transparent;
+  border-style: dashed;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+
+.jf-bubble-wide,
+.jf-bubble-draft {
+  width: 100%;
+  max-width: 760px;
+}
+
+.jf-bubble-draft .jf-actions {
+  justify-content: flex-start;
+  margin-top: 14px;
+}
+
+.jf-draft-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.jf-bubble-draft .jf-draft {
+  padding: 0;
+  overflow: visible;
+  max-height: none;
+}
+
+.jf-typing {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  margin-right: 6px;
+  animation: jf-pulse 1s infinite ease-in-out;
+}
+
+@keyframes jf-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* ------------------------------------------------------------------ 创作编辑器 */
+
+.jf-editor {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.jf-editor-head {
+  height: 46px;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.jf-editor-title {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.jf-editor-title span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jf-editor-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.jf-editor-status {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.jf-editor-area {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 1.9;
+  padding: 28px max(32px, calc((100% - 760px) / 2));
+}
+
+.jf-editor-foot {
+  height: 30px;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 16px;
+  border-top: 1px solid var(--border);
+  font-size: 11.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}

@@ -72,6 +72,25 @@ const MOCK_TEXT = `秋天的风是从屋檐上下来的。
 
 秋天其实很短。短到你还没来得及把薄外套找出来，风就已经带着冬天的意思了。但它每年都来，安静、准时，像一个不太说话的老朋友。`;
 
+/** 预览里按大纲小节各写各的，避免每节都重复整篇。 */
+const MOCK_PARAS = [
+  `秋天的风是从屋檐上下来的。
+
+它先掠过瓦片，把一夜的凉意抖落，再顺着窗棂往里探。屋里的人还在睡，桌上的稿纸压着一支笔，纸角被风掀起一点，又落回去，像谁轻轻叹了口气。`,
+  `巷口的银杏最先知道。
+
+叶子先是边缘泛黄，过两三天，整棵树就亮起来了。阳光穿过的时候，地上是一片碎金。卖早点的推着车经过，车轮碾过落叶，发出干脆的声响。`,
+  `午后最适合坐着。
+
+泡一杯茶，看它慢慢凉下去；翻两页书，看到一半就走神。秋天不催人，它只是把时间拉长，让每一件事都显得不那么急。`,
+  `傍晚来得早。
+
+天色从灰蓝转成橙，再沉下去。有人收衣服，有人关窗，有人在楼下喊孩子回家吃饭。这些声音叠在一起，就是一天的结尾。`,
+  `秋天其实很短。
+
+短到你还没来得及把薄外套找出来，风就已经带着冬天的意思了。但它每年都来，安静、准时，像一个不太说话的老朋友。`,
+];
+
 /* ------------------------------------------------------------------ 连接 */
 
 export async function loadStore(): Promise<StoreView> {
@@ -151,14 +170,19 @@ export async function chat(options: ChatOptions): Promise<() => void> {
 
   if (!isTauri) {
     let i = 0;
+    const all = options.messages.map((m) => m.content).join("\n");
+    const sec = all.match(/现在只写第 (\d+)\/(\d+) 节/);
+    const text = sec
+      ? MOCK_PARAS[Math.min(Number(sec[1]) - 1, MOCK_PARAS.length - 1)]
+      : MOCK_TEXT;
     const timer = setInterval(() => {
       const step = 6 + Math.floor(Math.random() * 8);
-      const piece = MOCK_TEXT.slice(i, i + step);
+      const piece = text.slice(i, i + step);
       i += step;
       if (piece) options.onDelta(piece);
-      if (i >= MOCK_TEXT.length) {
+      if (i >= text.length) {
         clearInterval(timer);
-        options.onDone({ tokens: Math.round(MOCK_TEXT.length * 0.7) });
+        options.onDone({ tokens: Math.round(text.length * 0.7) });
       }
     }, 36);
     return () => clearInterval(timer);
@@ -198,6 +222,11 @@ export async function saveText(path: string, text: string): Promise<string> {
 export async function documentsDir(): Promise<string> {
   if (!isTauri) return "C:\\Users\\Fan\\Documents\\笺帆\\灵感";
   return invoke<string>("jf_documents_dir");
+}
+
+export async function creativeDir(): Promise<string> {
+  if (!isTauri) return "C:\\Users\\Fan\\Documents\\笺帆\\创作";
+  return invoke<string>("jf_creative_dir");
 }
 
 /* ------------------------------------------------------------------ M1：补全与文稿 */

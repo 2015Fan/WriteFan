@@ -51,7 +51,6 @@ export function InspireMode(props: Props) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [input, setInput] = useState("");
   const [topic, setTopic] = useState("");
-  const [targetWords] = useState(DEFAULT_WORDS);
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [qa, setQa] = useState<{ q: string; a: string }[]>([]);
   const [batch, setBatch] = useState<Question[]>([]);
@@ -72,9 +71,20 @@ export function InspireMode(props: Props) {
   const cancelRef = useRef<(() => void) | null>(null);
   const runToken = useRef(0);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
 
   const title = useMemo(() => topic.trim().slice(0, 30) || "未命名", [topic]);
   const words = countWords(draft);
+  const targetWords = analysis?.targetWords || DEFAULT_WORDS;
+
+  const scrollToEnd = useCallback(() => {
+    const el = scroller.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, []);
+
+  useEffect(() => {
+    scrollToEnd();
+  }, [scrollToEnd, phase, draft.length, batch.length, qa.length, flags.length]);
 
   const resetSession = useCallback(() => {
     runToken.current += 1;
@@ -124,7 +134,7 @@ export function InspireMode(props: Props) {
     setBatch([]);
     setPaused(false);
     setStreaming(false);
-    setNote("已从文稿列表打开，M2 起可在这里直接编辑。");
+    setNote("从文稿列表打开。要改正文，点下面的「转入创作」。");
     setOpened(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openedDoc?.nonce]);
@@ -158,7 +168,7 @@ export function InspireMode(props: Props) {
     setPhase("analyzing");
     setBusy(true);
     try {
-      const result = await analyzeTopic(conn.id, text, targetWords);
+      const result = await analyzeTopic(conn.id, text, DEFAULT_WORDS);
       setAnalysis(result);
       const questions = await askQuestions(conn.id, text, result, [], 3);
       setBatch(questions);
@@ -202,6 +212,7 @@ export function InspireMode(props: Props) {
     try {
       const merged = skipAll ? [...qa, ...batch.map((q) => ({ q: q.q, a: "跳过" }))] : collectAnswers();
       setQa(merged);
+      setBatch([]);
       const secs = await makeOutline(conn.id, topic, analysis, merged, targetWords);
       setSections(secs.map((s) => ({ ...s, text: "" })));
       setOutlineText(sectionsToText(secs));
@@ -212,8 +223,6 @@ export function InspireMode(props: Props) {
       setBusy(false);
     }
   };
-
-  const rebuildOutline = () => void toOutline(false);
 
   const runDraft = async (secs: SectionState[], from = 0) => {
     if (!conn) return;
@@ -230,7 +239,6 @@ export function InspireMode(props: Props) {
       if (token !== runToken.current) return;
       setActiveIndex(i);
       const existing = secs[i].text ?? "";
-      let incoming = "";
       try {
         await writeSection(conn.id, {
           topic,
@@ -246,7 +254,6 @@ export function InspireMode(props: Props) {
             cancelRef.current = cancel;
           },
           onDelta: (piece) => {
-            incoming += piece;
             acc += piece;
             setDraft(acc);
             setSections((prev) => {
@@ -262,7 +269,7 @@ export function InspireMode(props: Props) {
         setStreaming(false);
         setPaused(true);
         notify({ text: `这一节卡住了：${messageOf(error)}`, kind: "error" });
-        setNote("已暂停。可以点「继续写」，或者把这一段删掉重写。");
+        setNote("已暂停，已经写下的都在。可以继续写，或者停下先导出。");
         return;
       }
       cancelRef.current = null;
@@ -280,7 +287,7 @@ export function InspireMode(props: Props) {
 
   const finish = async (finalDraft: string) => {
     setPhase("done");
-    setNote("已自动保存成稿。导出会另存一份纯文本。");
+    setNote("");
     try {
       const path = await saveDoc(workspace, title, finalDraft);
       setSavedPath(path);
@@ -339,67 +346,77 @@ export function InspireMode(props: Props) {
     }
   };
 
-  const stageOpen = phase === "drafting" || phase === "done";
+  const currentSection = activeIndex >= 0 ? sections[activeIndex] : null;
 
   return (
-    <>
-      <main className={stageOpen ? "jf-main jf-main-slim" : "jf-main"}>
-        <div className="jf-pane" key={`${phase}-${activeIndex}`}>
-          {phase === "idle" || phase === "analyzing" ? (
-            <div className="jf-hero">
-              <h1>你想写点什么？</h1>
-              <p className="jf-hero-sub">给一个主题、一句想法，或者半篇没写完的稿子。</p>
-              <div className="jf-hero-box">
-                <textarea
-                  ref={inputRef}
-                  value={input}
-                  onChange={(event) => setInput(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-                      event.preventDefault();
-                      void start();
-                    }
-                  }}
-                  placeholder="例如：写一篇关于秋天的散文"
-                  rows={3}
-                  autoFocus
-                  disabled={phase === "analyzing"}
-                />
-                <div className="jf-hero-foot">
-                  <span className="jf-kbd">Ctrl + Enter · 默认 {DEFAULT_WORDS} 字</span>
-                  <button className="jf-primary" type="button" onClick={() => void start()} disabled={!input.trim() || busy}>
-                    {phase === "analyzing" ? "正在理解…" : "开始写"}
-                  </button>
-                </div>
+    <main className="jf-main jf-main-chat">
+      <div className="jf-chat" ref={scroller}>
+        {phase === "idle" ? (
+          <div className="jf-hero">
+            <h1>你想写点什么？</h1>
+            <p className="jf-hero-sub">给一个主题、一句想法，或者半篇没写完的稿子。</p>
+            <div className="jf-hero-box">
+              <textarea
+                ref={inputRef}
+                value={input}
+                onChange={(event) => setInput(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+                    event.preventDefault();
+                    void start();
+                  }
+                }}
+                placeholder="例如：写一篇关于秋天的散文"
+                rows={3}
+                autoFocus
+              />
+              <div className="jf-hero-foot">
+                <span className="jf-kbd">Ctrl + Enter · 默认 {DEFAULT_WORDS} 字</span>
+                <button className="jf-primary" type="button" onClick={() => void start()} disabled={!input.trim() || busy}>
+                  开始写
+                </button>
               </div>
-              <div className="jf-examples">
-                {["写一篇关于秋天的散文", "写一段产品发布会的开场白", "帮我写一封辞职邮件"].map((text) => (
-                  <button key={text} type="button" className="jf-example" onClick={() => setInput(text)}>
-                    {text}
-                  </button>
-                ))}
-              </div>
-              {phase === "analyzing" ? <div className="jf-flow-note">先读懂题目，再问几个关键问题。</div> : null}
             </div>
-          ) : null}
+            <div className="jf-examples">
+              {["写一篇关于秋天的散文", "写一段产品发布会的开场白", "帮我写一封辞职邮件"].map((text) => (
+                <button key={text} type="button" className="jf-example" onClick={() => setInput(text)}>
+                  {text}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="jf-thread">
+            <div className="jf-turn jf-turn-user">
+              <div className="jf-bubble jf-bubble-user">{topic}</div>
+            </div>
 
-          {phase === "clarify" ? (
-            <div className="jf-flow">
-              <div className="jf-card">
-                <div className="jf-card-tag">理解</div>
-                <p className="jf-card-main">{analysis?.summary}</p>
-                <div className="jf-assume">
-                  <span>{analysis?.genre}</span>
-                  <span>约 {analysis?.targetWords} 字</span>
-                  {analysis?.assumptions.map((item) => (
-                    <span key={item}>假设：{item}</span>
-                  ))}
+            {analysis ? (
+              <div className="jf-turn">
+                <div className="jf-avatar">笺</div>
+                <div className="jf-bubble">
+                  <div className="jf-card-tag">理解</div>
+                  <p className="jf-card-main">{analysis.summary}</p>
+                  <div className="jf-assume">
+                    <span>{analysis.genre}</span>
+                    <span>约 {analysis.targetWords} 字</span>
+                    {analysis.assumptions.map((item) => (
+                      <span key={item}>假设：{item}</span>
+                    ))}
+                  </div>
                 </div>
               </div>
+            ) : (
+              <div className="jf-turn">
+                <div className="jf-avatar">笺</div>
+                <div className="jf-bubble jf-bubble-quiet">先读一遍题目，想清楚再问。</div>
+              </div>
+            )}
 
-              {qa.length > 0 ? (
-                <div className="jf-card jf-card-quiet">
-                  <div className="jf-card-tag">已经确认</div>
+            {qa.length > 0 ? (
+              <div className="jf-turn">
+                <div className="jf-avatar">笺</div>
+                <div className="jf-bubble jf-bubble-quiet">
                   {qa.map((item, index) => (
                     <p key={`${item.q}-${index}`} className="jf-qa-line">
                       <span>{item.q}</span>
@@ -407,227 +424,194 @@ export function InspireMode(props: Props) {
                     </p>
                   ))}
                 </div>
-              ) : null}
-
-              <div className="jf-ask-head">
-                <span>还有几件事想确认</span>
-                <span className="jf-muted">
-                  {qa.length + batch.length}/{MAX_QUESTIONS}
-                </span>
               </div>
+            ) : null}
 
-              {batch.map((question, index) => (
-                <div className="jf-qcard" key={question.q}>
-                  <div className="jf-qcard-q">{question.q}</div>
-                  {question.hint ? <div className="jf-qcard-hint">{question.hint}</div> : null}
-                  {question.options && question.options.length > 0 ? (
-                    <div className="jf-chips">
-                      {question.options.map((option) => (
+            {phase === "clarify" ? (
+              <div className="jf-turn">
+                <div className="jf-avatar">笺</div>
+                <div className="jf-bubble jf-bubble-wide">
+                  <div className="jf-ask-head">
+                    <span>还有几件事想确认</span>
+                    <span className="jf-muted">
+                      {qa.length + batch.length}/{MAX_QUESTIONS}
+                    </span>
+                  </div>
+                  {batch.map((question, index) => (
+                    <div className="jf-qcard" key={question.q}>
+                      <div className="jf-qcard-q">{question.q}</div>
+                      {question.hint ? <div className="jf-qcard-hint">{question.hint}</div> : null}
+                      {question.options && question.options.length > 0 ? (
+                        <div className="jf-chips">
+                          {question.options.map((option) => (
+                            <button
+                              key={option}
+                              type="button"
+                              className={batchAnswers[index] === option ? "jf-chip jf-chip-on" : "jf-chip"}
+                              onClick={() =>
+                                setBatchAnswers((prev) => {
+                                  const next = [...prev];
+                                  next[index] = next[index] === option ? "" : option;
+                                  return next;
+                                })
+                              }
+                            >
+                              {option}
+                            </button>
+                          ))}
+                        </div>
+                      ) : null}
+                      <textarea
+                        className="jf-qcard-input"
+                        rows={2}
+                        placeholder="可以写两句，也可以直接跳过"
+                        value={batchAnswers[index] ?? ""}
+                        onChange={(event) =>
+                          setBatchAnswers((prev) => {
+                            const next = [...prev];
+                            next[index] = event.target.value;
+                            return next;
+                          })
+                        }
+                      />
+                    </div>
+                  ))}
+                  <div className="jf-actions">
+                    <button
+                      className="jf-ghost"
+                      type="button"
+                      onClick={() => void moreQuestions()}
+                      disabled={busy || qa.length + batch.length >= MAX_QUESTIONS}
+                    >
+                      再问几个
+                    </button>
+                    <button className="jf-ghost" type="button" onClick={() => void toOutline(true)} disabled={busy}>
+                      跳过，直接写
+                    </button>
+                    <button className="jf-primary" type="button" onClick={() => void toOutline(false)} disabled={busy}>
+                      {busy ? "整理中…" : "说完了，拟大纲"}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : null}
+
+            {phase === "outline" ? (
+              <div className="jf-turn">
+                <div className="jf-avatar">笺</div>
+                <div className="jf-bubble jf-bubble-wide">
+                  <div className="jf-ask-head">
+                    <span>大纲</span>
+                    <span className="jf-muted">
+                      合计 {textToSections(outlineText).reduce((sum, item) => sum + item.words, 0)} 字 · 可直接改
+                    </span>
+                  </div>
+                  <textarea
+                    className="jf-outline"
+                    value={outlineText}
+                    onChange={(event) => setOutlineText(event.target.value)}
+                    rows={8}
+                    spellCheck={false}
+                  />
+                  <div className="jf-actions">
+                    <button className="jf-ghost" type="button" onClick={() => void toOutline(false)} disabled={busy}>
+                      重拟一份
+                    </button>
+                    <button className="jf-primary" type="button" onClick={startDraft}>
+                      就按这个写
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : null}
+
+            {phase === "drafting" || draft ? (
+              <div className="jf-turn">
+                <div className="jf-avatar">笺</div>
+                <div className="jf-bubble jf-bubble-draft">
+                  <div className="jf-draft-head">
+                    <span>{streaming ? "正在写" : paused ? "已暂停" : "成稿"}</span>
+                    <span className="jf-muted">
+                      {words}/{targetWords} 字
+                      {currentSection ? ` · 第 ${activeIndex + 1}/${sections.length} 节` : ""}
+                    </span>
+                  </div>
+                  {streaming || paused ? (
+                    <div className="jf-bar">
+                      <span style={{ width: `${Math.min(100, (words / targetWords) * 100)}%` }} />
+                    </div>
+                  ) : null}
+                  <div className="jf-draft">
+                    <MarkdownLite text={draft} highlight={highlight} />
+                    {streaming ? <span className="jf-caret" /> : null}
+                  </div>
+
+                  {streaming || paused ? (
+                    <div className="jf-actions">
+                      {streaming ? (
+                        <button className="jf-ghost" type="button" onClick={pause}>
+                          暂停
+                        </button>
+                      ) : (
+                        <button className="jf-primary" type="button" onClick={resume} disabled={activeIndex < 0}>
+                          继续写
+                        </button>
+                      )}
+                      <button className="jf-ghost" type="button" onClick={stopAll}>
+                        停止，保留已写
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="jf-actions">
+                      <button className="jf-primary" type="button" onClick={() => void exportDoc()}>
+                        导出文件
+                      </button>
+                      <button className="jf-ghost" type="button" onClick={() => onTransfer(draft, title)}>
+                        转入创作
+                      </button>
+                      <button className="jf-ghost" type="button" onClick={resetSession}>
+                        写下一篇
+                      </button>
+                    </div>
+                  )}
+
+                  {note ? <div className="jf-flow-note">{note}</div> : null}
+                  {savedPath && phase === "done" ? (
+                    <div className="jf-flow-note">{opened ? "来源：" : "已存："}{savedPath}</div>
+                  ) : null}
+
+                  {phase === "done" && flags.length > 0 ? (
+                    <div className="jf-flag-box">
+                      <div className="jf-card-tag">待核实 {flags.length}</div>
+                      {flags.map((flag, index) => (
                         <button
-                          key={option}
+                          key={`${flag.quote}-${index}`}
                           type="button"
-                          className={batchAnswers[index] === option ? "jf-chip jf-chip-on" : "jf-chip"}
-                          onClick={() =>
-                            setBatchAnswers((prev) => {
-                              const next = [...prev];
-                              next[index] = next[index] === option ? "" : option;
-                              return next;
-                            })
-                          }
+                          className={highlight === flag.quote ? "jf-flag jf-flag-on" : "jf-flag"}
+                          onClick={() => setHighlight(flag.quote)}
                         >
-                          {option}
+                          <span>{flag.quote}</span>
+                          <em>{flag.reason}</em>
                         </button>
                       ))}
                     </div>
                   ) : null}
-                  <textarea
-                    className="jf-qcard-input"
-                    rows={2}
-                    placeholder="可以写两句，也可以直接跳过"
-                    value={batchAnswers[index] ?? ""}
-                    onChange={(event) =>
-                      setBatchAnswers((prev) => {
-                        const next = [...prev];
-                        next[index] = event.target.value;
-                        return next;
-                      })
-                    }
-                  />
                 </div>
-              ))}
+              </div>
+            ) : null}
 
-              <div className="jf-actions jf-actions-sticky">
-                <button className="jf-ghost" type="button" onClick={() => void moreQuestions()} disabled={busy || qa.length + batch.length >= MAX_QUESTIONS}>
-                  再问几个
-                </button>
-                <button className="jf-ghost" type="button" onClick={() => void toOutline(true)} disabled={busy}>
-                  跳过，直接写
-                </button>
-                <button className="jf-primary" type="button" onClick={() => void toOutline(false)} disabled={busy}>
-                  {busy ? "整理中…" : "按这些回答拟大纲"}
-                </button>
-              </div>
-            </div>
-          ) : null}
-
-          {phase === "outline" ? (
-            <div className="jf-flow">
-              <div className="jf-ask-head">
-                <span>大纲</span>
-                <span className="jf-muted">可以直接改，字数写括号里</span>
-              </div>
-              <textarea
-                className="jf-outline"
-                value={outlineText}
-                onChange={(event) => setOutlineText(event.target.value)}
-                rows={12}
-                spellCheck={false}
-              />
-              <div className="jf-actions">
-                <button className="jf-ghost" type="button" onClick={rebuildOutline} disabled={busy}>
-                  重拟一份
-                </button>
-                <button className="jf-primary" type="button" onClick={startDraft}>
-                  按这个写
-                </button>
-              </div>
-            </div>
-          ) : null}
-
-          {phase === "drafting" ? (
-            <div className="jf-flow jf-flow-slim">
-              <div className="jf-ask-head">
-                <span>{streaming ? "正在写" : paused ? "已暂停" : "准备继续"}</span>
-                <span className="jf-muted">
-                  {words}/{targetWords} 字
-                </span>
-              </div>
-              <div className="jf-bar">
-                <span style={{ width: `${Math.min(100, (words / targetWords) * 100)}%` }} />
-              </div>
-              <ol className="jf-sections">
-                {sections.map((section, index) => (
-                  <li
-                    key={`${section.title}-${index}`}
-                    className={
-                      index === activeIndex ? "jf-section-row jf-section-row-on" : "jf-section-row"
-                    }
-                  >
-                    <span className="jf-section-name">{section.title}</span>
-                    <span className="jf-section-words">
-                      {index === activeIndex ? "写…" : countWords(section.text) > 0 ? `${countWords(section.text)} 字` : `${section.words} 字`}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-              <div className="jf-actions">
-                {streaming ? (
-                  <button className="jf-ghost" type="button" onClick={pause}>
-                    暂停
-                  </button>
-                ) : (
-                  <button className="jf-primary" type="button" onClick={resume} disabled={activeIndex < 0 && !paused}>
-                    继续写
-                  </button>
-                )}
-                <button className="jf-ghost" type="button" onClick={stopAll}>
-                  停止，保留已写
-                </button>
-              </div>
-              {note ? <div className="jf-flow-note">{note}</div> : null}
-            </div>
-          ) : null}
-
-          {phase === "done" ? (
-            <div className="jf-flow jf-flow-slim">
-              <div className="jf-ask-head">
-                <span>{opened ? "已打开" : "写完了"}</span>
-                <span className="jf-muted">{words} 字</span>
-              </div>
-              <div className="jf-done-actions">
-                <button className="jf-primary" type="button" onClick={() => void exportDoc()}>
-                  导出文档
-                </button>
-                <button className="jf-ghost" type="button" onClick={() => onTransfer(draft, title)}>
-                  转入创作
-                </button>
-                <button className="jf-ghost" type="button" onClick={resetSession}>
-                  写下一篇
-                </button>
-              </div>
-              {savedPath ? <div className="jf-flow-note">已存：{savedPath}</div> : null}
-              {flags.length > 0 ? (
-                <div className="jf-flag-box">
-                  <div className="jf-card-tag">待核实 {flags.length}</div>
-                  {flags.map((flag, index) => (
-                    <button
-                      key={`${flag.quote}-${index}`}
-                      type="button"
-                      className={highlight === flag.quote ? "jf-flag jf-flag-on" : "jf-flag"}
-                      onClick={() => setHighlight(flag.quote)}
-                    >
-                      <span>{flag.quote}</span>
-                      <em>{flag.reason}</em>
-                    </button>
-                  ))}
+            {phase === "analyzing" || busy ? (
+              <div className="jf-turn">
+                <div className="jf-avatar">笺</div>
+                <div className="jf-bubble jf-bubble-quiet">
+                  <span className="jf-typing" /> 正在想…
                 </div>
-              ) : null}
-              {note ? <div className="jf-flow-note">{note}</div> : null}
-            </div>
-          ) : null}
-        </div>
-      </main>
-
-      <aside className={stageOpen ? "jf-right jf-right-wide" : "jf-right"}>
-        {phase === "outline" ? (
-          <div className="jf-panel">
-            <div className="jf-panel-head">
-              <span>字数预算</span>
-              <span className="jf-panel-meta">目标 {targetWords} 字</span>
-            </div>
-            <div className="jf-budget">
-              {textToSections(outlineText).map((section, index) => (
-                <div className="jf-budget-row" key={`${section.title}-${index}`}>
-                  <span>{section.title}</span>
-                  <b>{section.words}</b>
-                </div>
-              ))}
-              <div className="jf-budget-total">
-                <span>合计</span>
-                <b>{textToSections(outlineText).reduce((sum, item) => sum + item.words, 0)}</b>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div className="jf-panel">
-            <div className="jf-panel-head">
-              <span>成稿</span>
-              <span className="jf-panel-meta">
-                {words} 字{streaming ? " · 生成中" : ""}
-              </span>
-            </div>
-            {draft ? (
-              <div className="jf-draft">
-                <MarkdownLite text={draft} highlight={highlight} />
-                {streaming ? <span className="jf-caret" /> : null}
-              </div>
-            ) : (
-              <div className="jf-panel-empty">
-                {phase === "analyzing" ? "先理解题目…" : "写出来的正文会出现在这里。"}
-              </div>
-            )}
-            {phase === "done" ? (
-              <div className="jf-panel-foot">
-                <span className="jf-muted">{savedPath ? "已保存" : "未保存"}</span>
-                <button className="jf-ghost" type="button" onClick={() => void exportDoc()}>
-                  导出 txt
-                </button>
               </div>
             ) : null}
           </div>
         )}
-      </aside>
-    </>
+      </div>
+    </main>
   );
 }
 
@@ -675,4 +659,3 @@ function messageOf(error: unknown): string {
   if (error instanceof Error) return error.message;
   return String(error);
 }
-

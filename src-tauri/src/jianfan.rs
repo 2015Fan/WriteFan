@@ -915,7 +915,8 @@ pub fn jf_list_docs(app: AppHandle, dir: Option<String>) -> Result<Vec<DocEntry>
     };
     for entry in entries.flatten() {
         let path = entry.path();
-        if path.extension().and_then(|e| e.to_str()) != Some("md") {
+        let ext = path.extension().and_then(|e| e.to_str()).unwrap_or_default();
+        if ext != "md" && ext != "txt" {
             continue;
         }
         // 生成中的 .draft-xxx.md 不进文稿列表。
@@ -927,17 +928,25 @@ pub fn jf_list_docs(app: AppHandle, dir: Option<String>) -> Result<Vec<DocEntry>
         {
             continue;
         }
+        let stem = path
+            .file_stem()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_default();
         let Ok(meta) = entry.metadata() else { continue };
         let Ok(text) = std::fs::read_to_string(&path) else { continue };
-        let name = text
-            .lines()
-            .find(|l| !l.trim().is_empty())
-            .unwrap_or_default()
-            .trim_start_matches('#')
-            .trim()
-            .chars()
-            .take(40)
-            .collect::<String>();
+        // Markdown 取首个标题行；txt 直接用文件名（创作模式的稿子）。
+        let name = if ext == "txt" {
+            stem.clone()
+        } else {
+            text.lines()
+                .find(|l| !l.trim().is_empty())
+                .unwrap_or_default()
+                .trim_start_matches('#')
+                .trim()
+                .chars()
+                .take(40)
+                .collect::<String>()
+        };
         let updated = meta
             .modified()
             .ok()
@@ -1127,4 +1136,17 @@ pub async fn jf_pick_folder(window: tauri::WebviewWindow) -> Option<String> {
     .await
     .ok()
     .flatten()
+}
+
+/// 创作模式的工作目录：文档\笺帆\创作。
+#[tauri::command]
+pub fn jf_creative_dir(app: AppHandle) -> Result<String, String> {
+    let dir = app
+        .path()
+        .document_dir()
+        .map_err(|e| e.to_string())?
+        .join("笺帆")
+        .join("创作");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir.to_string_lossy().to_string())
 }
