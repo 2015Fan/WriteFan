@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  complete,
   creativeDir,
   deleteConnection,
   hasKey,
@@ -19,11 +20,11 @@ import {
   type TestStep,
 } from "./api";
 import { InspireMode, type OpenedDoc } from "./inspire-mode";
-import { toPlainText } from "./inspire";
+import { selectionMessages, toPlainText, type EditAction } from "./inspire";
 
 type Mode = "inspire" | "studio";
 type Toast = { text: string; kind: "ok" | "error" };
-type StudioDoc = { title: string; text: string; nonce: number };
+type StudioDoc = { title: string; text: string; nonce: number; path?: string; fresh?: boolean };
 
 export function App() {
   const [mode, setMode] = useState<Mode>("inspire");
@@ -88,7 +89,7 @@ export function App() {
     try {
       const text = await readDoc(doc.path);
       if (mode === "studio") {
-        setStudioDoc({ title: doc.name, text, nonce: Date.now() });
+        setStudioDoc({ title: doc.name, text, nonce: Date.now(), path: doc.path });
       } else {
         setOpenedDoc({ path: doc.path, text, nonce: Date.now() });
       }
@@ -201,6 +202,7 @@ export function App() {
                 title,
                 text: lines.join("\n").replace(/^\n+/, ""),
                 nonce: Date.now(),
+                fresh: true,
               });
               setMode("studio");
             }}
@@ -210,7 +212,12 @@ export function App() {
           <>
             <main className="jf-main">
               <div className="jf-pane" key="studio">
-                <StudioPane doc={studioDoc} onSaved={refreshDocs} />
+                <StudioPane
+                  doc={studioDoc}
+                  conn={active}
+                  onNeedConnection={() => setSettingsOpen(true)}
+                  onSaved={refreshDocs}
+                />
               </div>
             </main>
             <aside className="jf-right">
@@ -218,7 +225,17 @@ export function App() {
                 <div className="jf-panel-head">
                   <span>AI</span>
                 </div>
-                <div className="jf-panel-empty">打开一篇文稿后，选中文字就能改写。</div>
+                <div className="jf-panel-note">
+                  <p>打开一篇稿子，选中正文里的一段，浮层里就能：</p>
+                  <ul>
+                    <li>扩写</li>
+                    <li>缩写</li>
+                    <li>润色</li>
+                    <li>重写</li>
+                    <li>自定义要求</li>
+                  </ul>
+                  <p className="jf-muted">替换后可以撤销一次，回到动手前。</p>
+                </div>
               </div>
             </aside>
           </>
@@ -243,19 +260,50 @@ export function App() {
 
 /* ------------------------------------------------------------------ 创作 */
 
-function StudioPane({ doc, onSaved }: { doc: StudioDoc | null; onSaved: () => void }) {
+function StudioPane({
+  doc,
+  conn,
+  onNeedConnection,
+  onSaved,
+}: {
+  doc: StudioDoc | null;
+  conn: Connection | null;
+  onNeedConnection: () => void;
+  onSaved: () => void;
+}) {
   const [text, setText] = useState("");
   const [status, setStatus] = useState<"saved" | "dirty" | "saving" | "error">("saved");
   const [path, setPath] = useState("");
   const latest = useRef("");
   const areaRef = useRef<HTMLTextAreaElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const seq = useRef(0);
+
+  type Spot = { x: number; y: number; start: number; end: number };
+  const [bar, setBar] = useState<(Spot & { custom: boolean; customText: string }) | null>(null);
+  const [job, setJob] = useState<
+    (Spot & {
+      action: EditAction;
+      original: string;
+      result: string;
+      phase: "running" | "ready" | "error";
+      message?: string;
+    }) | null
+  >(null);
+  const [undo, setUndo] = useState<{ text: string; start: number; end: number; label: string } | null>(
+    null,
+  );
 
   useEffect(() => {
     if (!doc) return;
+    seq.current += 1;
     setText(doc.text);
     latest.current = doc.text;
-    setStatus("dirty");
-    setPath("");
+    setStatus(doc.fresh ? "dirty" : "saved");
+    setPath(doc.path ?? "");
+    setBar(null);
+    setJob(null);
+    setUndo(null);
     areaRef.current?.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc?.nonce]);
@@ -281,6 +329,106 @@ function StudioPane({ doc, onSaved }: { doc: StudioDoc | null; onSaved: () => vo
     return () => clearTimeout(timer);
   }, [text, status, doc, save]);
 
+  /** 选中文字后在鼠标旁弹出小条；键盘选择就落在编辑区上方。 */
+  const detect = (event?: { clientX?: number; clientY?: number }) => {
+    const area = areaRef.current;
+    const box = boxRef.current;
+    if (!area || !box) return;
+    const start = area.selectionStart;
+    const end = area.selectionEnd;
+    if (end - start < 2) {
+      setBar(null);
+      return;
+    }
+    const rect = box.getBoundingClientRect();
+    const px = event && typeof event.clientX === "number" ? event.clientX : 0;
+    const py = event && typeof event.clientY === "number" ? event.clientY : 0;
+    const x = Math.max(12, Math.min(px > 0 ? px - rect.left : rect.width / 2, rect.width - 340));
+    const y = Math.max(12, Math.min(py > 0 ? py - rect.top + 12 : 74, rect.height - 300));
+    setBar({ x, y, start, end, custom: false, customText: "" });
+  };
+
+  const runEdit = async (action: EditAction, custom = "") => {
+    if (!doc || !bar) return;
+    if (!conn) {
+      onNeedConnection();
+      return;
+    }
+    if (bar.end <= bar.start) return;
+    const width = boxRef.current?.getBoundingClientRect().width ?? 430;
+    const spot = {
+      x: Math.max(8, Math.min(bar.x, width - 446)),
+      y: bar.y,
+      start: bar.start,
+      end: bar.end,
+    };
+    const original = text.slice(spot.start, spot.end);
+    const token = ++seq.current;
+    setBar(null);
+    setJob({ ...spot, action, original, result: "", phase: "running" });
+    try {
+      const out = await complete(
+        conn.id,
+        selectionMessages({
+          action,
+          custom,
+          title: doc.title,
+          before: text.slice(0, spot.start),
+          selected: original,
+          after: text.slice(spot.end),
+        }),
+        2000,
+      );
+      if (token !== seq.current) return;
+      const clean = out.text.trim().replace(/^"""|"""$/g, "").trim();
+      if (!clean) throw new Error("模型没有返回内容");
+      setJob({ ...spot, action, original, result: clean, phase: "ready" });
+    } catch (error) {
+      if (token !== seq.current) return;
+      setJob({
+        ...spot,
+        action,
+        original,
+        result: "",
+        phase: "error",
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
+  };
+
+  const applyEdit = () => {
+    if (!job || job.phase !== "ready") return;
+    const before = text;
+    const next = before.slice(0, job.start) + job.result + before.slice(job.end);
+    const spot = { start: job.start, end: job.start + job.result.length };
+    setUndo({ text: before, start: job.start, end: job.end, label: actionName(job.action) });
+    latest.current = next;
+    setText(next);
+    setStatus("dirty");
+    setJob(null);
+    requestAnimationFrame(() => {
+      const area = areaRef.current;
+      if (!area) return;
+      area.focus();
+      area.setSelectionRange(spot.start, spot.end);
+    });
+  };
+
+  const undoEdit = () => {
+    if (!undo) return;
+    const spot = { start: undo.start, end: undo.end };
+    latest.current = undo.text;
+    setText(undo.text);
+    setStatus("dirty");
+    setUndo(null);
+    requestAnimationFrame(() => {
+      const area = areaRef.current;
+      if (!area) return;
+      area.focus();
+      area.setSelectionRange(spot.start, spot.end);
+    });
+  };
+
   if (!doc) {
     return (
       <div className="jf-studio-empty">
@@ -297,7 +445,7 @@ function StudioPane({ doc, onSaved }: { doc: StudioDoc | null; onSaved: () => vo
   }
 
   return (
-    <div className="jf-editor">
+    <div className="jf-editor" ref={boxRef}>
       <div className="jf-editor-head">
         <div className="jf-editor-title">
           <span>{doc.title}</span>
@@ -321,20 +469,123 @@ function StudioPane({ doc, onSaved }: { doc: StudioDoc | null; onSaved: () => vo
           latest.current = event.target.value;
           setText(event.target.value);
           setStatus("dirty");
+          setUndo(null);
+        }}
+        onMouseDown={() => setBar(null)}
+        onMouseUp={(event) => detect(event)}
+        onKeyUp={(event) => {
+          if (event.shiftKey) detect();
         }}
         onKeyDown={(event) => {
           if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
             event.preventDefault();
             void save();
           }
+          if (event.key === "Escape") {
+            seq.current += 1;
+            setBar(null);
+            setJob(null);
+          }
         }}
       />
+
+      {bar ? (
+        <div
+          className="jf-selbar"
+          style={{ left: bar.x, top: bar.y }}
+          onMouseDown={(event) => event.preventDefault()}
+        >
+          {bar.custom ? (
+            <>
+              <input
+                autoFocus
+                className="jf-selbar-input"
+                placeholder="想怎么改？回车发送"
+                value={bar.customText}
+                onChange={(event) => setBar({ ...bar, customText: event.target.value })}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") void runEdit("custom", bar.customText);
+                  if (event.key === "Escape") setBar(null);
+                }}
+              />
+              <button className="jf-selbar-go" type="button" onClick={() => void runEdit("custom", bar.customText)}>
+                改
+              </button>
+            </>
+          ) : (
+            <>
+              <button type="button" onClick={() => void runEdit("expand")}>扩写</button>
+              <button type="button" onClick={() => void runEdit("shorten")}>缩写</button>
+              <button type="button" onClick={() => void runEdit("polish")}>润色</button>
+              <button type="button" onClick={() => void runEdit("rewrite")}>重写</button>
+              <span className="jf-selbar-sep" />
+              <button type="button" onClick={() => setBar({ ...bar, custom: true })}>自定义</button>
+            </>
+          )}
+        </div>
+      ) : null}
+
+      {job ? (
+        <div className="jf-ai-card" style={{ left: job.x, top: job.y }}>
+          <div className="jf-ai-card-head">
+            <span>AI 改写 · {actionName(job.action)}</span>
+            <button
+              className="jf-ai-close"
+              type="button"
+              title="关掉"
+              onClick={() => {
+                seq.current += 1;
+                setJob(null);
+              }}
+            >
+              ×
+            </button>
+          </div>
+          {job.phase === "running" ? (
+            <div className="jf-ai-running">
+              <span className="jf-ai-dots" />
+              正在改写这一段…
+            </div>
+          ) : job.phase === "error" ? (
+            <div className="jf-ai-error">{job.message}</div>
+          ) : (
+            <>
+              <div className="jf-ai-preview">{job.result}</div>
+              <div className="jf-ai-card-foot">
+                <span className="jf-muted">原文 {job.original.replace(/\s/g, "").length} 字 → 新 {job.result.replace(/\s/g, "").length} 字</span>
+                <div className="jf-ai-card-btns">
+                  <button className="jf-ghost" type="button" onClick={() => setJob(null)}>
+                    取消
+                  </button>
+                  <button className="jf-primary jf-small" type="button" onClick={applyEdit}>
+                    替换原文
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      ) : null}
+
+      {undo ? (
+        <div className="jf-undo-chip">
+          <span>已{undo.label}这一段</span>
+          <button type="button" onClick={undoEdit}>
+            撤销
+          </button>
+        </div>
+      ) : null}
+
       <div className="jf-editor-foot">
         <span>{path || "会自动保存到 文档\\笺帆\\创作"}</span>
-        <span>Ctrl + S</span>
+        <span>{conn ? "选中文字可改写" : "未连接模型"} · Ctrl + S</span>
       </div>
     </div>
   );
+}
+
+function actionName(action: EditAction): string {
+  return { expand: "扩写", shorten: "缩写", polish: "润色", rewrite: "重写", custom: "改写" }[action];
 }
 
 /* ------------------------------------------------------------------ 设置 */
@@ -692,5 +943,8 @@ function CloseIcon() {
     </svg>
   );
 }
+
+
+
 
 

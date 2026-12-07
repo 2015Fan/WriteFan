@@ -234,8 +234,43 @@ export async function findFlags(connId: string | null, draft: string): Promise<F
     .map((f) => ({ quote: f.quote.trim(), reason: (f.reason ?? "").trim() }));
 }
 
-export function composeMarkdown(title: string, sections: { title: string; text: string }[]): string {
-  const body = sections
+export type EditAction = "expand" | "shorten" | "polish" | "rewrite" | "custom";
+
+/** 创作模式选中文字的改写请求：只让它交回改写后的正文。 */
+export function selectionMessages(input: {
+  action: EditAction;
+  custom?: string;
+  title: string;
+  before: string;
+  selected: string;
+  after: string;
+}): ChatMessage[] {
+  const how: Record<EditAction, string> = {
+    expand: "扩写：保持原意和语气，把这段写得更具体、更有画面，长度约为原来的 1.5 到 2 倍。",
+    shorten: "缩写：保留关键信息，删掉重复和空话，压到原来的六成左右。",
+    polish: "润色：不改变意思和结构，只让句子更顺、更准确，去掉别扭的词。",
+    rewrite: "重写：换一种写法，意思可以保留，但句式和用词要明显不同。",
+    custom: `按这个要求改：${input.custom?.trim() || "写得更好"}`,
+  };
+  return [
+    {
+      role: "system",
+      content:
+        "你在帮一个普通人改稿。只输出改写后的这一段文字本身：不要解释、不要加引号、不要重复上下文、不要 Markdown 标题。",
+    },
+    {
+      role: "user",
+      content:
+        `文章标题：${input.title}\n` +
+        `前文（只作参考，不要改写）：${input.before.slice(-400) || "（无）"}\n\n` +
+        `需要改写的选中文字：\n"""${input.selected}"""\n\n` +
+        `后文（只作参考，不要改写）：${input.after.slice(0, 400) || "（无）"}\n\n` +
+        `要求：${how[input.action]}`,
+    },
+  ];
+}
+
+export function composeMarkdown(title: string, sections: { title: string; text: string }[]): string {  const body = sections
     .map((s) => (s.text.trim().startsWith("##") ? s.text.trim() : `## ${s.title}\n\n${s.text.trim()}`))
     .join("\n\n");
   return `# ${title}\n\n${body}\n`;

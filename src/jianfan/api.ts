@@ -247,7 +247,11 @@ export async function complete(
     await new Promise((r) => setTimeout(r, 500));
     const all = messages.map((m) => m.content).join("\n");
     let text = MOCK_JSON;
-    if (all.includes("sections")) {
+    if (all.includes("需要改写的选中文字")) {
+      const picked = all.match(/"""([\s\S]*?)"""/);
+      const sel = (picked?.[1] ?? "这一段").trim();
+      text = `${sel}\n\n风过后，屋里屋外都静了一瞬，像谁把呼吸放轻了。`;
+    } else if (all.includes("sections")) {
       text = JSON.stringify({
         sections: [
           { title: "风从屋檐下来", words: 800 },
@@ -312,3 +316,4 @@ export async function pickFolder(): Promise<string | null> {
 /* ------------------------------------------------------------------ 预览用假 JSON */
 
 const MOCK_JSON = `{"genre":"散文","targetWords":5000,"assumptions":["写的是北方小城的秋天","作者是观察者而不是游客","结尾不抒情"],"summary":"用一天的时间写秋天的到来"}`;
+
