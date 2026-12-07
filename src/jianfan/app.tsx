@@ -217,7 +217,13 @@ export function App() {
                   doc={studioDoc}
                   conn={active}
                   onNeedConnection={() => setSettingsOpen(true)}
-                  onSaved={refreshDocs}
+                  onSaved={(savedPath) => {
+                    setStudioDoc((current) =>
+                      current ? { ...current, path: savedPath, fresh: false } : current,
+                    );
+                    refreshDocs();
+                  }}
+                  onGoInspire={() => setMode("inspire")}
                 />
               </div>
             </main>
@@ -266,11 +272,13 @@ function StudioPane({
   conn,
   onNeedConnection,
   onSaved,
+  onGoInspire,
 }: {
   doc: StudioDoc | null;
   conn: Connection | null;
   onNeedConnection: () => void;
-  onSaved: () => void;
+  onSaved: (path: string) => void;
+  onGoInspire: () => void;
 }) {
   const [text, setText] = useState("");
   const [status, setStatus] = useState<"saved" | "dirty" | "saving" | "error">("saved");
@@ -279,6 +287,7 @@ function StudioPane({
   const areaRef = useRef<HTMLTextAreaElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef("");
+  const viewRef = useRef(0);
   const seq = useRef(0);
 
   type Spot = { x: number; y: number; start: number; end: number };
@@ -324,7 +333,7 @@ function StudioPane({
       fileRef.current = saved;
       setPath(saved);
       setStatus("saved");
-      onSaved();
+      onSaved(saved);
     } catch {
       setStatus("error");
     }
@@ -406,6 +415,7 @@ function StudioPane({
   const applyEdit = () => {
     if (!job || job.phase !== "ready") return;
     const before = text;
+    const keep = areaRef.current?.scrollTop ?? viewRef.current;
     const next = before.slice(0, job.start) + job.result + before.slice(job.end);
     const spot = { start: job.start, end: job.start + job.result.length };
     setUndo({ text: before, start: job.start, end: job.end, label: actionName(job.action) });
@@ -418,11 +428,13 @@ function StudioPane({
       if (!area) return;
       area.focus();
       area.setSelectionRange(spot.start, spot.end);
+      area.scrollTop = keep;
     });
   };
 
   const undoEdit = () => {
     if (!undo) return;
+    const keep = areaRef.current?.scrollTop ?? viewRef.current;
     const spot = { start: undo.start, end: undo.end };
     latest.current = undo.text;
     setText(undo.text);
@@ -433,6 +445,7 @@ function StudioPane({
       if (!area) return;
       area.focus();
       area.setSelectionRange(spot.start, spot.end);
+      area.scrollTop = keep;
     });
   };
 
@@ -440,12 +453,12 @@ function StudioPane({
     return (
       <div className="jf-studio-empty">
         <div className="jf-studio-card">
-          <h2>打开一个文件夹开始</h2>
-          <p>左边会变成文件树。选中一段文字，就能扩写、缩写、润色、重写。</p>
-          <button className="jf-primary" type="button" disabled title="M2 实现">
-            选择工作区
+          <h2>创作区还没有稿子</h2>
+          <p>在灵感模式写完一篇，点「转入创作」，稿子会变成 txt 出现在这里，可以直接改、选中改写。</p>
+          <button className="jf-primary" type="button" onClick={onGoInspire}>
+            去灵感模式写一篇
           </button>
-          <span className="jf-muted">从灵感模式「转入创作」也可以</span>
+          <span className="jf-muted">稿子会存到 文档\笺帆\创作</span>
         </div>
       </div>
     );
@@ -479,6 +492,9 @@ function StudioPane({
           setUndo(null);
         }}
         onMouseDown={() => setBar(null)}
+        onScroll={(event) => {
+          viewRef.current = event.currentTarget.scrollTop;
+        }}
         onMouseUp={(event) => detect(event)}
         onKeyUp={(event) => {
           if (event.shiftKey) detect();

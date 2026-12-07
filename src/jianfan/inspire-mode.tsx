@@ -73,7 +73,10 @@ export function InspireMode(props: Props) {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
 
-  const title = useMemo(() => topic.trim().slice(0, 30) || "未命名", [topic]);
+  const title = useMemo(
+    () => analysis?.title?.trim() || topic.trim().slice(0, 30) || "未命名",
+    [analysis?.title, topic],
+  );
   const words = countWords(draft);
   const targetWords = analysis?.targetWords || DEFAULT_WORDS;
 

@@ -1,6 +1,7 @@
 import { chat, complete, type ChatMessage } from "./api";
 
 export interface Analysis {
+  title?: string;
   genre: string;
   targetWords: number;
   assumptions: string[];
@@ -56,7 +57,7 @@ export async function analyzeTopic(
       role: "system",
       content:
         "你是中文写作策划。只输出一个 JSON 对象，不要解释、不要 Markdown。" +
-        '字段：{"genre":"文体","targetWords":数字,"assumptions":["假设1","假设2","假设3"],"summary":"一句话说清这篇要写什么"}。',
+        '字段：{"title":"文章标题（不超过16字，像正式发表的文章那样）","genre":"文体","targetWords":数字,"assumptions":["假设1","假设2","假设3"],"summary":"一句话说清这篇要写什么"}。',
     },
     {
       role: "user",
@@ -65,6 +66,7 @@ export async function analyzeTopic(
   ]);
   const raw = parseJsonLoose<Partial<Analysis>>(text);
   return {
+    title: raw.title?.trim().slice(0, 24),
     genre: raw.genre?.trim() || "随笔",
     targetWords: Number(raw.targetWords) > 0 ? Number(raw.targetWords) : targetWords,
     assumptions: (raw.assumptions ?? []).filter(Boolean).slice(0, 3),
@@ -185,6 +187,7 @@ export async function writeSection(
       role: "system",
       content:
         "你是中文写作者，直接写正文。不要解释、不要总结、不要列提纲。" +
+        "严格按给定的字数和上限收尾，不要写超。" +
         STYLE_RULE +
         style,
     },
@@ -193,7 +196,8 @@ export async function writeSection(
       content:
         `全文主题：${input.topic}\n文体：${input.analysis.genre}\n大纲：\n${input.outline}\n\n` +
         `上一节结尾：${input.previousTail || "（这是第一节）"}\n` +
-        `现在只写第 ${input.index + 1}/${input.total} 节：${input.section.title}，约 ${input.section.words} 字。` +
+        `现在只写第 ${input.index + 1}/${input.total} 节：${input.section.title}，目标 ${input.section.words} 字。` +
+        `写到目标字数就收尾，硬上限 ${Math.max(200, Math.round(input.section.words * 1.12))} 字，宁短勿长。` +
         `以小标题「## ${input.section.title}」开头，只写这一节。` +
         resume,
     },
@@ -246,24 +250,26 @@ export function selectionMessages(input: {
   after: string;
 }): ChatMessage[] {
   const how: Record<EditAction, string> = {
-    expand: "扩写：保持原意和语气，把这段写得更具体、更有画面，长度约为原来的 1.5 到 2 倍。",
-    shorten: "缩写：保留关键信息，删掉重复和空话，压到原来的六成左右。",
-    polish: "润色：不改变意思和结构，只让句子更顺、更准确，去掉别扭的词。",
-    rewrite: "重写：换一种写法，意思可以保留，但句式和用词要明显不同。",
-    custom: `按这个要求改：${input.custom?.trim() || "写得更好"}`,
+    expand: "扩写：保持原意和语气，写得更具体、更有画面。长度约为原文的 1.4 到 1.7 倍，绝不超过 1.8 倍。",
+    shorten: "缩写：保留关键信息，删掉重复和空话。压到原文的 50% 到 60%，不要改写成另一篇。",
+    polish: "润色：不改变意思、结构和段落数，只让句子更顺、更准确。长度控制在原文的 90% 到 110%，不得新增段落或新细节。",
+    rewrite: "重写：意思可以保留，但句式和用词要明显不同。长度与原文相当（80% 到 120%）。",
+    custom: `按这个要求改：${input.custom?.trim() || "写得更好"}。不要超过原文的 1.5 倍。`,
   };
+  const n = input.selected.replace(/\s/g, "").length;
   return [
     {
       role: "system",
       content:
-        "你在帮一个普通人改稿。只输出改写后的这一段文字本身：不要解释、不要加引号、不要重复上下文、不要 Markdown 标题。",
+        "你在帮一个普通人改稿。只输出改写后的这一段文字本身：不要解释、不要加引号、不要重复上下文、不要 Markdown 标题。" +
+        "必须严格遵守长度要求，宁可短一点，也不要写超。",
     },
     {
       role: "user",
       content:
         `文章标题：${input.title}\n` +
         `前文（只作参考，不要改写）：${input.before.slice(-400) || "（无）"}\n\n` +
-        `需要改写的选中文字：\n"""${input.selected}"""\n\n` +
+        `需要改写的选中文字（共 ${n} 字）：\n"""${input.selected}"""\n\n` +
         `后文（只作参考，不要改写）：${input.after.slice(0, 400) || "（无）"}\n\n` +
         `要求：${how[input.action]}`,
     },

@@ -320,5 +320,6 @@ export async function pickFolder(): Promise<string | null> {
 
 /* ------------------------------------------------------------------ 预览用假 JSON */
 
-const MOCK_JSON = `{"genre":"散文","targetWords":5000,"assumptions":["写的是北方小城的秋天","作者是观察者而不是游客","结尾不抒情"],"summary":"用一天的时间写秋天的到来"}`;
+const MOCK_JSON = `{"title":"秋天傍晚的光","genre":"散文","targetWords":5000,"assumptions":["写的是北方小城的秋天","作者是观察者而不是游客","结尾不抒情"],"summary":"用一天的时间写秋天的到来"}`;
+
 
