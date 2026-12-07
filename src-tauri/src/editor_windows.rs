@@ -407,7 +407,17 @@ pub(crate) fn build_main_window(
     else {
         return Ok(());
     };
-    let builder = tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?;
+    // 笺帆：主窗口打开的是自己的页面。Textus 的 index.html 仍保留给
+    // 编辑器/聊天等次级窗口，M2 起创作模式复用其中的编辑器组件。
+    let builder = tauri::WebviewWindowBuilder::new(
+        app.handle(),
+        &config.label,
+        tauri::WebviewUrl::App("jianfan.html".into()),
+    )
+    .title(&config.title)
+    .inner_size(config.width, config.height)
+    // 笺帆三栏（文稿 / 对话 / 成稿）在 1000px 以下会挤，先卡住下限。
+    .min_inner_size(1000.0, 640.0);
     #[cfg(desktop)]
     let builder = {
         let app = app.handle();
@@ -429,6 +439,8 @@ pub(crate) fn build_main_window(
     #[cfg(target_os = "linux")]
     let builder = builder.visible(false);
     let window = settings::with_boot(builder, app.handle(), "main").build()?;
+    // 页面里的 <title> 会把系统标题栏改回浏览器标题，这里定死品牌名。
+    let _ = window.set_title("笺帆");
     // As every other window built with the app's chrome.
     #[cfg(target_os = "macos")]
     draw_at_full_frame_rate(&window);

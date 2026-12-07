@@ -37,6 +37,10 @@ use commands::linked_file::open_linked_file;
 use commands::session::{cancel_session_quit, update_window_session, window_session_current};
 use commands::theme_gallery::{theme_gallery_catalog, theme_gallery_css, theme_gallery_preview};
 use commands::themes::{delete_theme, load_theme_css, save_theme_css};
+use crate::jianfan::{
+    jf_cancel, jf_chat, jf_connections, jf_delete_connection, jf_documents_dir, jf_has_key,
+    jf_list_models, jf_save_connection, jf_save_text, jf_set_active, jf_test_connection,
+};
 
 pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 'static {
     crate::with_plugin_commands![
@@ -374,5 +378,17 @@ pub(crate) fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Sen
         reveal_in_dir,
         #[cfg(desktop)]
         open_linked_file,
+        // 笺帆（Verse Wind）M0
+        jf_connections,
+        jf_save_connection,
+        jf_delete_connection,
+        jf_set_active,
+        jf_has_key,
+        jf_list_models,
+        jf_test_connection,
+        jf_chat,
+        jf_cancel,
+        jf_save_text,
+        jf_documents_dir,
     ]
 }

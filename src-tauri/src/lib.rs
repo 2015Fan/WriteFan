@@ -30,6 +30,7 @@ mod ext_stats;
 mod extract;
 mod frontmatter;
 mod ids;
+mod jianfan;
 mod json_file;
 pub mod linux_renderer;
 #[cfg(desktop)]

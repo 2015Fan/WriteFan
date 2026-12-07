@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { fileURLToPath } from "node:url";
 import { katexWoff2Only } from "./vite.katex-fonts";
 import { colorMixFallback } from "./vite.color-mix-fallback";
 import { chromeScale } from "./vite.chrome-scale";
@@ -22,7 +23,15 @@ export default defineConfig(async () => ({
   css: { postcss: { plugins: [chromeScale(), colorMixFallback()] } },
   // The oldest engines Textus runs in. Newer syntax is lowered; APIs and
   // CSS aren't.
-  build: { target: ["chrome105", "safari16"] },
+  build: {
+    target: ["chrome105", "safari16"],
+    rollupOptions: {
+      input: {
+        main: fileURLToPath(new URL("./index.html", import.meta.url)),
+        jianfan: fileURLToPath(new URL("./jianfan.html", import.meta.url)),
+      },
+    },
+  },
   // Mermaid's own KaTeX copy would add 260 KB; it uses only renderToString,
   // which ours has unchanged.
   resolve: { dedupe: ["katex"] },
@@ -50,7 +59,7 @@ export default defineConfig(async () => ({
   // URLs; scanning them failed and pre-bundling was skipped, so the first
   // flow of a run met a mid-test reload.
   optimizeDeps: {
-    entries: ["index.html", "playground.html"],
+    entries: ["index.html", "playground.html", "jianfan.html"],
   },
   // Tauri expects a fixed port; fail if it is taken.
   server: {

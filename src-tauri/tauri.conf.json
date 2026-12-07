@@ -14,8 +14,9 @@
     "windows": [
       {
         "label": "main",
-        "create": false,
-        "title": "Textus",
+      "create": false,
+      "url": "jianfan.html",
+      "title": "笺帆",
         "width": 1200,
         "height": 800,
         "minWidth": 480,
@@ -174,3 +175,4 @@
     }
   }
 }
+
