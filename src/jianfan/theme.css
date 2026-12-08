@@ -1466,6 +1466,188 @@ button:active:not(:disabled) {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 
+/* ---------------------------------------------------------------- 外观 */
+
+.jf-theme-picker {
+  padding: 2px 0 4px;
+}
+
+.jf-theme-title {
+  margin: 0 0 6px;
+  color: var(--text);
+  font-family: var(--jf-serif);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.jf-theme-sub {
+  margin: 0;
+  max-width: 520px;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.8;
+}
+
+.jf-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.jf-theme-card {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: var(--bg-elev);
+  color: var(--text);
+  text-align: left;
+}
+
+.jf-theme-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+  box-shadow: var(--shadow);
+}
+
+.jf-theme-card-on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.jf-theme-preview {
+  position: relative;
+  display: block;
+  height: 112px;
+  border: 1px solid rgba(60, 80, 92, 0.12);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.jf-theme-preview::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 15px;
+  background: rgba(255, 255, 255, 0.55);
+  border-bottom: 1px solid rgba(60, 80, 92, 0.08);
+}
+
+.jf-theme-preview::after {
+  content: "";
+  position: absolute;
+  inset: 15px auto 0 0;
+  width: 27%;
+  background: rgba(255, 252, 246, 0.7);
+  border-right: 1px solid rgba(60, 80, 92, 0.08);
+}
+
+.jf-theme-preview-warm {
+  background: linear-gradient(180deg, #fbf7ef 0%, #f7f6f1 48%, #e8f3fa 100%);
+}
+
+.jf-theme-preview-night {
+  background: linear-gradient(180deg, #0b1220 0%, #0a1423 55%, #0e1d2c 100%);
+  border-color: rgba(125, 180, 255, 0.14);
+}
+
+.jf-theme-preview-night::before {
+  background: rgba(11, 18, 30, 0.8);
+  border-bottom-color: rgba(125, 180, 255, 0.1);
+}
+
+.jf-theme-preview-night::after {
+  background: rgba(8, 14, 24, 0.65);
+  border-right-color: rgba(125, 180, 255, 0.08);
+}
+
+.jf-theme-preview-paper {
+  position: absolute;
+  left: 35%;
+  right: 10%;
+  top: 26%;
+  bottom: 10%;
+  border-radius: 5px;
+  background: #fffdf8;
+  box-shadow: 0 5px 14px rgba(80, 70, 54, 0.12);
+}
+
+.jf-theme-preview-paper::before {
+  content: "";
+  position: absolute;
+  inset: 12px 10px;
+  background: repeating-linear-gradient(
+    180deg,
+    rgba(73, 98, 112, 0.28) 0 2px,
+    transparent 2px 9px
+  );
+  mask-image: linear-gradient(90deg, #000 72%, transparent);
+  opacity: 0.7;
+}
+
+.jf-theme-preview-night .jf-theme-preview-paper {
+  background: #101b2b;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.4);
+}
+
+.jf-theme-preview-night .jf-theme-preview-paper::before {
+  background: repeating-linear-gradient(
+    180deg,
+    rgba(190, 216, 236, 0.3) 0 2px,
+    transparent 2px 9px
+  );
+}
+
+.jf-theme-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 9px 2px 2px;
+}
+
+.jf-theme-card-head strong {
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.jf-theme-card-head em {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 9px;
+  font-style: normal;
+  letter-spacing: 0.08em;
+}
+
+.jf-theme-card-short {
+  display: block;
+  margin: 0 2px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.jf-theme-card-desc {
+  display: block;
+  margin: 5px 2px 2px;
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.7;
+  opacity: 0.8;
+}
+
+.jf-theme-hint {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+  opacity: 0.8;
+}
+
 /* ---------------------------------------------------------------- 弹窗 */
 
 .jf-modal-mask {
@@ -1859,3 +2041,931 @@ button:active:not(:disabled) {
     scroll-behavior: auto !important;
   }
 }
+
+/* ==================================================================
+   晨光纸页 · 暖色模式
+   上部暖白纸感，底部沉一层浅蓝；正文用墨色，暖光只留给关键动作。
+   上面的夜航规则全部保留，这里按 html[data-jf-theme="warm"] 逐条覆盖。
+   ================================================================== */
+
+html[data-jf-theme="warm"] {
+  color-scheme: light;
+  --bg: #f5f9fc;
+  --bg-elev: #f8fbfd;
+  --bg-inset: #eef4f9;
+  --text: #26313d;
+  --muted: #71838f;
+  --border: rgba(45, 84, 120, 0.14);
+  --accent: #2c74c8;
+  --accent-soft: rgba(44, 116, 200, 0.1);
+  --ok: #147a66;
+  --bad: #c2474b;
+  --shadow: 0 16px 40px rgba(38, 71, 104, 0.1);
+  --jf-blue: #2a6fc4;
+  --jf-sky: #4c9ede;
+  --jf-cyan: #159bb2;
+  --jf-orange: #df7b3c;
+}
+
+html[data-jf-theme="night"] {
+  color-scheme: dark;
+}
+
+html[data-jf-theme="warm"],
+html[data-jf-theme="warm"] body {
+  background: #eef5fb;
+}
+
+html[data-jf-theme="warm"] body {
+  color: var(--text);
+}
+
+html[data-jf-theme="warm"] ::selection {
+  background: rgba(74, 140, 205, 0.22);
+  color: #16324a;
+}
+
+html[data-jf-theme="warm"] *::-webkit-scrollbar-thumb {
+  background: rgba(96, 126, 150, 0.24);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+
+html[data-jf-theme="warm"] *::-webkit-scrollbar-thumb:hover {
+  background: rgba(44, 116, 200, 0.4);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+
+html[data-jf-theme="warm"] .jf-app button:focus-visible {
+  outline-color: rgba(44, 116, 200, 0.55);
+}
+
+/* 壳层：顶部暖纸，底部浅蓝 */
+html[data-jf-theme="warm"] .jf-app {
+  background:
+    radial-gradient(1000px 560px at 6% -12%, rgba(150, 196, 236, 0.16), transparent 60%),
+    radial-gradient(720px 420px at 94% -8%, rgba(160, 214, 238, 0.14), transparent 58%),
+    radial-gradient(820px 520px at 70% 4%, rgba(250, 214, 176, 0.26), transparent 64%),
+    radial-gradient(900px 600px at 34% 78%, rgba(252, 226, 194, 0.2), transparent 68%),
+    linear-gradient(180deg, #fef7ec 0%, #fbf6ef 26%, #f7f7f3 50%, #eff5fb 76%, #e5f0fa 100%);
+}
+
+html[data-jf-theme="warm"] .jf-app::before {
+  background-image: radial-gradient(rgba(58, 96, 134, 0.1) 1px, transparent 1px);
+  opacity: 0.5;
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.4), transparent 46%);
+}
+
+/* 顶栏 */
+html[data-jf-theme="warm"] .jf-top {
+  border-bottom: 1px solid rgba(45, 84, 120, 0.09);
+  background: rgba(255, 253, 248, 0.84);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 10px 26px rgba(38, 71, 104, 0.05);
+}
+
+html[data-jf-theme="warm"] .jf-brand-name {
+  color: #22313f;
+  text-shadow: none;
+}
+
+html[data-jf-theme="warm"] .jf-brand-en {
+  color: #93a6b8;
+}
+
+html[data-jf-theme="warm"] .jf-logo-mark {
+  filter: drop-shadow(0 3px 6px rgba(40, 90, 140, 0.18));
+}
+
+html[data-jf-theme="warm"] .jf-brand svg {
+  color: #2c74c8;
+}
+
+html[data-jf-theme="warm"] .jf-switch {
+  border-color: rgba(45, 84, 120, 0.14);
+  background: #eef4fa;
+  box-shadow:
+    inset 0 1px 3px rgba(40, 70, 100, 0.08),
+    0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+html[data-jf-theme="warm"] .jf-switch-thumb {
+  border-color: rgba(255, 255, 255, 0.75);
+  background: linear-gradient(135deg, #64aae4 0%, #2f78c9 62%, #1f8fb0 100%);
+  box-shadow:
+    0 5px 14px rgba(47, 120, 201, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+html[data-jf-theme="warm"] .jf-switch-btn {
+  color: #7d8fa1;
+}
+
+html[data-jf-theme="warm"] .jf-switch-btn-on {
+  color: #fbfdff;
+}
+
+html[data-jf-theme="warm"] .jf-status {
+  border-color: rgba(45, 84, 120, 0.12);
+  background: rgba(255, 255, 255, 0.72);
+  color: #4e6274;
+}
+
+html[data-jf-theme="warm"] .jf-status:hover {
+  border-color: rgba(44, 116, 200, 0.28);
+  background: #ffffff;
+  color: #1d3145;
+}
+
+html[data-jf-theme="warm"] .jf-dot {
+  background: #9fb0bf;
+}
+
+html[data-jf-theme="warm"] .jf-dot-on {
+  background: #16a085;
+  box-shadow:
+    0 0 0 3px rgba(22, 160, 133, 0.1),
+    0 0 8px rgba(22, 160, 133, 0.45);
+}
+
+html[data-jf-theme="warm"] .jf-icon-btn {
+  color: #71869a;
+}
+
+html[data-jf-theme="warm"] .jf-icon-btn:hover {
+  border-color: rgba(44, 116, 200, 0.16);
+  background: rgba(44, 116, 200, 0.07);
+  color: #1e3b56;
+}
+
+/* 左栏 */
+html[data-jf-theme="warm"] .jf-side {
+  border-right-color: rgba(45, 84, 120, 0.07);
+  background:
+    linear-gradient(180deg, rgba(255, 250, 242, 0.86), rgba(245, 250, 253, 0.94)),
+    #fdfaf4;
+}
+
+html[data-jf-theme="warm"] .jf-side-head {
+  color: #7d90a2;
+}
+
+html[data-jf-theme="warm"] .jf-side-head > span::before {
+  background: #2c74c8;
+  box-shadow: none;
+}
+
+html[data-jf-theme="warm"] .jf-side-empty {
+  border-color: rgba(45, 84, 120, 0.14);
+  background: rgba(255, 255, 255, 0.5);
+  color: #7b8d9e;
+}
+
+html[data-jf-theme="warm"] .jf-side-item:hover {
+  border-color: rgba(44, 116, 200, 0.1);
+  background: rgba(44, 116, 200, 0.05);
+}
+
+html[data-jf-theme="warm"] .jf-side-item-active {
+  border-color: rgba(44, 116, 200, 0.2);
+  background: linear-gradient(90deg, rgba(44, 116, 200, 0.1), rgba(120, 200, 235, 0.05));
+  box-shadow:
+    inset 2px 0 0 #2c74c8,
+    0 5px 14px rgba(38, 71, 104, 0.05);
+}
+
+html[data-jf-theme="warm"] .jf-side-item-title {
+  color: #33465a;
+}
+
+html[data-jf-theme="warm"] .jf-side-item-active .jf-side-item-title {
+  color: #16324a;
+}
+
+html[data-jf-theme="warm"] .jf-side-item-meta {
+  color: #8899a8;
+}
+
+html[data-jf-theme="warm"] .jf-side-foot {
+  border-top-color: rgba(45, 84, 120, 0.08);
+  color: #8394a4;
+}
+
+/* 首页 */
+html[data-jf-theme="warm"] .jf-hero::before {
+  background:
+    radial-gradient(closest-side, rgba(150, 190, 230, 0.16), transparent 72%),
+    radial-gradient(closest-side at 66% 62%, rgba(248, 202, 156, 0.26), transparent 70%);
+  filter: blur(18px);
+}
+
+html[data-jf-theme="warm"] .jf-hero-eyebrow {
+  border-color: rgba(44, 116, 200, 0.16);
+  background: rgba(255, 252, 246, 0.72);
+  color: #3d6c94;
+  box-shadow: 0 2px 8px rgba(38, 71, 104, 0.04);
+}
+
+html[data-jf-theme="warm"] .jf-hero-pulse {
+  background: #159bb2;
+  box-shadow:
+    0 0 0 3px rgba(21, 155, 178, 0.1),
+    0 0 8px rgba(21, 155, 178, 0.35);
+}
+
+html[data-jf-theme="warm"] .jf-hero h1 {
+  background: linear-gradient(100deg, #20303f 6%, #2b4c6b 50%, #2c74c8 96%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 12px 28px rgba(70, 120, 170, 0.14));
+}
+
+html[data-jf-theme="warm"] .jf-hero-sub {
+  color: #6d8092;
+}
+
+html[data-jf-theme="warm"] .jf-hero-box {
+  border-color: rgba(45, 84, 120, 0.13);
+  background: linear-gradient(180deg, #fffefb 0%, #fdf7ec 100%);
+  box-shadow:
+    0 16px 40px rgba(38, 71, 104, 0.09),
+    0 2px 12px rgba(210, 168, 120, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+html[data-jf-theme="warm"] .jf-hero-box::before {
+  background: linear-gradient(90deg, transparent, rgba(120, 170, 220, 0.45), transparent);
+}
+
+html[data-jf-theme="warm"] .jf-hero-box:focus-within {
+  border-color: rgba(44, 116, 200, 0.42);
+  box-shadow:
+    0 0 0 4px rgba(44, 116, 200, 0.07),
+    0 18px 46px rgba(38, 71, 104, 0.11);
+}
+
+html[data-jf-theme="warm"] .jf-hero-box textarea {
+  color: #26313d;
+  caret-color: #159bb2;
+}
+
+html[data-jf-theme="warm"] .jf-hero-box textarea::placeholder {
+  color: #9aa9b6;
+}
+
+html[data-jf-theme="warm"] .jf-kbd {
+  border-color: rgba(45, 84, 120, 0.12);
+  background: #f4f8fc;
+  color: #7b8d9e;
+}
+
+html[data-jf-theme="warm"] .jf-primary {
+  border-color: rgba(226, 140, 80, 0.5);
+  background: linear-gradient(135deg, #f6b57e 0%, #e88a4b 46%, #d97436 100%);
+  color: #3a1f0c;
+  box-shadow:
+    0 8px 20px rgba(211, 118, 58, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+html[data-jf-theme="warm"] .jf-primary:hover:not(:disabled) {
+  border-color: rgba(226, 140, 80, 0.72);
+  background: linear-gradient(135deg, #fbc493 0%, #ef9557 46%, #de7c3c 100%);
+  color: #3a1f0c;
+  box-shadow:
+    0 12px 26px rgba(211, 118, 58, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+html[data-jf-theme="warm"] .jf-primary:disabled {
+  border-color: rgba(45, 84, 120, 0.1);
+  background: rgba(45, 84, 120, 0.05);
+  color: #97a7b5;
+  box-shadow: none;
+}
+
+html[data-jf-theme="warm"] .jf-example {
+  border-color: rgba(45, 84, 120, 0.12);
+  background: rgba(255, 255, 255, 0.76);
+  color: #5f7386;
+}
+
+html[data-jf-theme="warm"] .jf-example:hover {
+  border-color: rgba(44, 116, 200, 0.28);
+  background: #ffffff;
+  color: #22405c;
+  box-shadow: 0 8px 20px rgba(38, 71, 104, 0.08);
+}
+
+html[data-jf-theme="warm"] .jf-hero-glow {
+  background:
+    radial-gradient(closest-side, rgba(120, 180, 230, 0.18), transparent 70%),
+    radial-gradient(closest-side at 68% 70%, rgba(242, 172, 112, 0.18), transparent 72%);
+}
+
+html[data-jf-theme="warm"] .jf-hero-scene {
+  filter:
+    drop-shadow(0 18px 20px rgba(50, 90, 130, 0.18))
+    drop-shadow(0 0 18px rgba(120, 190, 230, 0.2));
+}
+
+html[data-jf-theme="warm"] .jf-hero-caption {
+  color: #8496a6;
+}
+
+html[data-jf-theme="warm"] .jf-hero-caption i {
+  background: linear-gradient(90deg, transparent, rgba(44, 116, 200, 0.55));
+}
+
+/* 对话 */
+html[data-jf-theme="warm"] .jf-avatar {
+  background: linear-gradient(145deg, #6fb7ea, #2f78c9);
+  color: #fbfdff;
+  box-shadow:
+    0 6px 14px rgba(47, 120, 201, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+html[data-jf-theme="warm"] .jf-bubble {
+  border-color: rgba(45, 84, 120, 0.11);
+  background: linear-gradient(180deg, #ffffff 0%, #fcfbf7 100%);
+  color: #36485a;
+  box-shadow:
+    0 12px 30px rgba(38, 71, 104, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+html[data-jf-theme="warm"] .jf-bubble-user {
+  border-color: rgba(120, 180, 226, 0.45);
+  background: linear-gradient(135deg, #3f86d4 0%, #2c74c8 62%, #1d93a8 100%);
+  color: #fbfdff;
+  box-shadow:
+    0 10px 24px rgba(44, 116, 200, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+html[data-jf-theme="warm"] .jf-bubble-quiet {
+  border-color: rgba(45, 84, 120, 0.16);
+  background: rgba(255, 255, 255, 0.55);
+  color: #6f8294;
+}
+
+html[data-jf-theme="warm"] .jf-card-tag {
+  border-color: rgba(44, 116, 200, 0.2);
+  background: rgba(44, 116, 200, 0.07);
+  color: #2c74c8;
+}
+
+html[data-jf-theme="warm"] .jf-card-main {
+  color: #33465a;
+}
+
+html[data-jf-theme="warm"] .jf-assume span {
+  border-color: rgba(45, 84, 120, 0.1);
+  background: rgba(246, 250, 253, 0.9);
+  color: #75899b;
+}
+
+html[data-jf-theme="warm"] .jf-ask-head {
+  color: #5e7285;
+}
+
+html[data-jf-theme="warm"] .jf-qcard {
+  border-color: rgba(45, 84, 120, 0.11);
+  background: rgba(255, 255, 255, 0.74);
+}
+
+html[data-jf-theme="warm"] .jf-qcard:hover {
+  border-color: rgba(44, 116, 200, 0.24);
+  background: #ffffff;
+}
+
+html[data-jf-theme="warm"] .jf-qcard-q {
+  color: #1f3143;
+}
+
+html[data-jf-theme="warm"] .jf-qcard-hint {
+  color: #8496a6;
+}
+
+html[data-jf-theme="warm"] .jf-chip {
+  border-color: rgba(45, 84, 120, 0.13);
+  background: #f6fafd;
+  color: #5b6f81;
+}
+
+html[data-jf-theme="warm"] .jf-chip:hover {
+  border-color: rgba(44, 116, 200, 0.32);
+  background: #ffffff;
+  color: #1c3d5c;
+}
+
+html[data-jf-theme="warm"] .jf-chip-on {
+  border-color: transparent;
+  background: linear-gradient(135deg, #3f86d4, #1d93a8);
+  color: #fbfdff;
+  box-shadow: 0 6px 14px rgba(44, 116, 200, 0.2);
+}
+
+html[data-jf-theme="warm"] .jf-qcard-input,
+html[data-jf-theme="warm"] .jf-outline {
+  border-color: rgba(45, 84, 120, 0.13);
+  background: #ffffff;
+  color: #2b3c4d;
+  caret-color: #159bb2;
+}
+
+html[data-jf-theme="warm"] .jf-qcard-input:focus,
+html[data-jf-theme="warm"] .jf-outline:focus {
+  border-color: rgba(44, 116, 200, 0.42);
+  box-shadow: 0 0 0 3px rgba(44, 116, 200, 0.07);
+}
+
+html[data-jf-theme="warm"] .jf-ghost {
+  border-color: rgba(45, 84, 120, 0.15);
+  background: rgba(255, 255, 255, 0.72);
+  color: #4e6274;
+}
+
+html[data-jf-theme="warm"] .jf-ghost:hover:not(:disabled) {
+  border-color: rgba(44, 116, 200, 0.3);
+  background: #ffffff;
+  color: #1e3b56;
+}
+
+html[data-jf-theme="warm"] .jf-ghost:disabled {
+  opacity: 0.45;
+}
+
+html[data-jf-theme="warm"] .jf-flow-note {
+  border-left-color: rgba(223, 123, 60, 0.4);
+  color: #7e90a0;
+}
+
+html[data-jf-theme="warm"] .jf-bar {
+  background: #e9f1f7;
+}
+
+html[data-jf-theme="warm"] .jf-bar span {
+  background: linear-gradient(90deg, #2fb4c4 0%, #4c9ede 42%, #2c74c8 74%, #e8934f 100%);
+  box-shadow: 0 0 10px rgba(76, 158, 222, 0.3);
+}
+
+html[data-jf-theme="warm"] .jf-section-row:hover {
+  background: rgba(44, 116, 200, 0.05);
+}
+
+html[data-jf-theme="warm"] .jf-section-row-on {
+  border-color: rgba(44, 116, 200, 0.26);
+  background: rgba(44, 116, 200, 0.07);
+}
+
+html[data-jf-theme="warm"] .jf-section-name {
+  color: #44586a;
+}
+
+html[data-jf-theme="warm"] .jf-section-words {
+  color: #8496a6;
+}
+
+html[data-jf-theme="warm"] .jf-budget {
+  border-color: rgba(45, 84, 120, 0.1);
+  background: rgba(255, 255, 255, 0.62);
+}
+
+html[data-jf-theme="warm"] .jf-budget-row {
+  color: #7e90a0;
+}
+
+html[data-jf-theme="warm"] .jf-budget-row b {
+  color: #33465a;
+}
+
+html[data-jf-theme="warm"] .jf-budget-total {
+  border-top-color: rgba(45, 84, 120, 0.1);
+  color: #6d8090;
+}
+
+html[data-jf-theme="warm"] .jf-budget-total b {
+  color: #159bb2;
+}
+
+/* 成稿：一页暖纸 */
+html[data-jf-theme="warm"] .jf-bubble-draft {
+  border-color: rgba(198, 168, 128, 0.26);
+  background:
+    linear-gradient(180deg, #fffefb 0%, #fffbf3 100%),
+    radial-gradient(600px 240px at 12% 0%, rgba(248, 210, 168, 0.18), transparent 70%);
+  box-shadow: 0 20px 48px rgba(120, 95, 60, 0.1);
+}
+
+html[data-jf-theme="warm"] .jf-draft-head {
+  border-bottom-color: rgba(180, 150, 110, 0.2);
+  color: #8b7d6a;
+}
+
+html[data-jf-theme="warm"] .jf-bubble-draft .jf-draft {
+  color: #33404f;
+}
+
+html[data-jf-theme="warm"] .jf-md-h1 {
+  color: #1f2b38;
+}
+
+html[data-jf-theme="warm"] .jf-md-h1::after {
+  background: linear-gradient(90deg, #2fa8bd, #4c9ede 55%, #e8934f);
+  box-shadow: 0 0 8px rgba(76, 158, 222, 0.25);
+}
+
+html[data-jf-theme="warm"] .jf-md-h2 {
+  border-left-color: #4c9ede;
+  color: #1e3a55;
+}
+
+html[data-jf-theme="warm"] .jf-md-h3 {
+  color: #3a5a78;
+}
+
+html[data-jf-theme="warm"] .jf-caret {
+  background: #159bb2;
+  box-shadow: 0 0 6px rgba(21, 155, 178, 0.5);
+}
+
+html[data-jf-theme="warm"] .jf-bubble-draft .jf-actions {
+  border-top-color: rgba(180, 150, 110, 0.18);
+}
+
+html[data-jf-theme="warm"] .jf-flag-box {
+  border-color: rgba(223, 123, 60, 0.18);
+  background: rgba(252, 243, 232, 0.72);
+}
+
+html[data-jf-theme="warm"] .jf-flag {
+  border-color: rgba(223, 123, 60, 0.15);
+  background: #ffffff;
+}
+
+html[data-jf-theme="warm"] .jf-flag:hover {
+  border-color: rgba(223, 123, 60, 0.35);
+  background: rgba(253, 244, 233, 0.92);
+}
+
+html[data-jf-theme="warm"] .jf-flag-on {
+  border-color: rgba(223, 123, 60, 0.48);
+  background: rgba(250, 235, 218, 0.9);
+}
+
+html[data-jf-theme="warm"] .jf-flag-hit {
+  background: rgba(240, 170, 110, 0.35);
+  color: #6b4a2a;
+}
+
+/* 创作 */
+html[data-jf-theme="warm"] .jf-body-studio {
+  background:
+    radial-gradient(900px 520px at 70% -10%, rgba(120, 180, 230, 0.12), transparent 62%),
+    #f1f6fa;
+}
+
+html[data-jf-theme="warm"] .jf-editor {
+  background:
+    radial-gradient(820px 420px at 62% -8%, rgba(120, 180, 230, 0.08), transparent 65%),
+    linear-gradient(180deg, #f4f8fb 0%, #eef5fa 100%);
+}
+
+html[data-jf-theme="warm"] .jf-editor-head {
+  border-bottom-color: rgba(45, 84, 120, 0.1);
+  background: rgba(255, 255, 255, 0.74);
+}
+
+html[data-jf-theme="warm"] .jf-editor-title {
+  color: #22323f;
+}
+
+html[data-jf-theme="warm"] .jf-editor-title .jf-muted {
+  color: #8b9cab;
+}
+
+html[data-jf-theme="warm"] .jf-editor-status {
+  border-color: rgba(44, 116, 200, 0.13);
+  background: rgba(44, 116, 200, 0.06);
+  color: #2f6f9f;
+}
+
+html[data-jf-theme="warm"] .jf-editor-area {
+  width: calc(100% - 44px);
+  margin: 18px 22px 16px;
+  border: 1px solid rgba(196, 170, 132, 0.26);
+  border-radius: 12px;
+  background: #fffdf8;
+  color: #2b3742;
+  caret-color: #159bb2;
+  box-shadow:
+    0 14px 34px rgba(120, 95, 60, 0.1),
+    0 1px 0 rgba(255, 255, 255, 0.9) inset;
+}
+
+html[data-jf-theme="warm"] .jf-editor-area::selection {
+  background: rgba(80, 150, 220, 0.2);
+}
+
+html[data-jf-theme="warm"] .jf-editor-foot {
+  border-top-color: rgba(45, 84, 120, 0.08);
+  background: rgba(255, 255, 255, 0.62);
+  color: #8698a8;
+}
+
+html[data-jf-theme="warm"] .jf-right {
+  border-left-color: rgba(45, 84, 120, 0.08);
+  background:
+    linear-gradient(180deg, rgba(255, 253, 249, 0.88), rgba(240, 247, 253, 0.92)),
+    rgba(255, 255, 255, 0.6);
+}
+
+html[data-jf-theme="warm"] .jf-panel-head {
+  border-bottom-color: rgba(45, 84, 120, 0.08);
+  color: #7b8fa1;
+}
+
+html[data-jf-theme="warm"] .jf-panel-head span {
+  border-color: rgba(44, 116, 200, 0.2);
+  background: linear-gradient(145deg, rgba(44, 116, 200, 0.14), rgba(120, 200, 235, 0.2));
+  color: #1f4b72;
+  box-shadow: 0 4px 10px rgba(44, 116, 200, 0.1);
+}
+
+html[data-jf-theme="warm"] .jf-panel-note {
+  border-color: rgba(45, 84, 120, 0.1);
+  background: rgba(255, 255, 255, 0.68);
+  color: #5e7285;
+}
+
+html[data-jf-theme="warm"] .jf-panel-note li {
+  border-color: rgba(44, 116, 200, 0.15);
+  background: rgba(44, 116, 200, 0.06);
+  color: #2f6f9f;
+}
+
+html[data-jf-theme="warm"] .jf-panel-art span {
+  color: #8b9dab;
+}
+
+html[data-jf-theme="warm"] .jf-panel-art .jf-desk-scene,
+html[data-jf-theme="warm"] .jf-studio-art .jf-desk-scene {
+  filter:
+    drop-shadow(0 10px 14px rgba(50, 90, 130, 0.16))
+    drop-shadow(0 0 12px rgba(120, 190, 230, 0.16));
+}
+
+html[data-jf-theme="warm"] .jf-studio-card {
+  border-color: rgba(45, 84, 120, 0.12);
+  background:
+    linear-gradient(180deg, #fffefb 0%, #fdf8f0 100%),
+    radial-gradient(420px 220px at 20% 0%, rgba(120, 200, 235, 0.12), transparent 70%);
+  box-shadow: 0 24px 60px rgba(38, 71, 104, 0.1);
+}
+
+html[data-jf-theme="warm"] .jf-studio-card h2 {
+  color: #1f2b38;
+}
+
+html[data-jf-theme="warm"] .jf-studio-card p {
+  color: #6f8294;
+}
+
+html[data-jf-theme="warm"] .jf-studio-card .jf-muted {
+  color: #93a4b2;
+}
+
+/* 选中浮层 */
+html[data-jf-theme="warm"] .jf-selbar {
+  border-color: rgba(44, 116, 200, 0.22);
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow:
+    0 14px 34px rgba(38, 71, 104, 0.16),
+    0 0 0 1px rgba(255, 255, 255, 0.6);
+}
+
+html[data-jf-theme="warm"] .jf-selbar button {
+  color: #3d5266;
+}
+
+html[data-jf-theme="warm"] .jf-selbar button:hover {
+  background: rgba(44, 116, 200, 0.09);
+  color: #12395c;
+}
+
+html[data-jf-theme="warm"] .jf-selbar-sep {
+  background: rgba(45, 84, 120, 0.12);
+}
+
+html[data-jf-theme="warm"] .jf-selbar-input {
+  color: #26313d;
+}
+
+html[data-jf-theme="warm"] .jf-selbar-go {
+  color: #1a8fa8 !important;
+}
+
+html[data-jf-theme="warm"] .jf-ai-card {
+  border-color: rgba(44, 116, 200, 0.18);
+  background: linear-gradient(180deg, #fffefd, #fdfbf6);
+  box-shadow:
+    0 22px 60px rgba(38, 71, 104, 0.16),
+    0 0 0 1px rgba(255, 255, 255, 0.6);
+}
+
+html[data-jf-theme="warm"] .jf-ai-card-head {
+  border-bottom-color: rgba(45, 84, 120, 0.08);
+  background: rgba(246, 250, 253, 0.8);
+  color: #6b8093;
+}
+
+html[data-jf-theme="warm"] .jf-ai-preview {
+  color: #2f3d4c;
+}
+
+html[data-jf-theme="warm"] .jf-ai-card-foot {
+  border-top-color: rgba(45, 84, 120, 0.08);
+  background: rgba(250, 252, 254, 0.9);
+}
+
+html[data-jf-theme="warm"] .jf-undo-chip {
+  border-color: rgba(223, 123, 60, 0.24);
+  background: rgba(253, 244, 233, 0.95);
+  color: #8a5a2f;
+  box-shadow: 0 8px 20px rgba(38, 71, 104, 0.1);
+}
+
+/* 弹窗 */
+html[data-jf-theme="warm"] .jf-modal-mask {
+  background: rgba(38, 55, 70, 0.26);
+}
+
+html[data-jf-theme="warm"] .jf-modal {
+  border-color: rgba(45, 84, 120, 0.13);
+  background: linear-gradient(180deg, #fffefd 0%, #fbfaf6 100%);
+  box-shadow:
+    0 30px 80px rgba(38, 71, 104, 0.18),
+    0 0 0 1px rgba(255, 255, 255, 0.5);
+}
+
+html[data-jf-theme="warm"] .jf-modal-head {
+  border-bottom-color: rgba(45, 84, 120, 0.08);
+  background: rgba(246, 250, 253, 0.82);
+  color: #22323f;
+}
+
+html[data-jf-theme="warm"] .jf-settings-nav {
+  border-right-color: rgba(45, 84, 120, 0.08);
+  background: rgba(247, 251, 254, 0.66);
+}
+
+html[data-jf-theme="warm"] .jf-nav-item {
+  color: #6f8294;
+}
+
+html[data-jf-theme="warm"] .jf-nav-item:hover {
+  background: rgba(44, 116, 200, 0.05);
+  color: #1e3b56;
+}
+
+html[data-jf-theme="warm"] .jf-nav-item-on {
+  border-color: rgba(44, 116, 200, 0.19);
+  background: linear-gradient(90deg, rgba(44, 116, 200, 0.12), rgba(120, 200, 235, 0.05));
+  color: #12395c;
+  box-shadow: inset 2px 0 0 #2c74c8;
+}
+
+html[data-jf-theme="warm"] .jf-settings-body {
+  background: rgba(255, 255, 255, 0.5);
+}
+
+html[data-jf-theme="warm"] .jf-conn-list {
+  border-right-color: rgba(45, 84, 120, 0.08);
+}
+
+html[data-jf-theme="warm"] .jf-conn-item:hover {
+  background: rgba(44, 116, 200, 0.05);
+}
+
+html[data-jf-theme="warm"] .jf-conn-item-on {
+  border-color: rgba(44, 116, 200, 0.2);
+  background: rgba(44, 116, 200, 0.06);
+}
+
+html[data-jf-theme="warm"] .jf-conn-name {
+  color: #22323f;
+}
+
+html[data-jf-theme="warm"] .jf-conn-model {
+  color: #8a9cab;
+}
+
+html[data-jf-theme="warm"] .jf-conn-new {
+  border-color: rgba(44, 116, 200, 0.18);
+  color: #2f6f9f;
+}
+
+html[data-jf-theme="warm"] .jf-form label {
+  color: #7b8fa1;
+}
+
+html[data-jf-theme="warm"] .jf-form input,
+html[data-jf-theme="warm"] .jf-form select {
+  border-color: rgba(45, 84, 120, 0.13);
+  background: #ffffff;
+  color: #26313d;
+}
+
+html[data-jf-theme="warm"] .jf-form input:focus,
+html[data-jf-theme="warm"] .jf-form select:focus {
+  border-color: rgba(44, 116, 200, 0.42);
+  box-shadow: 0 0 0 3px rgba(44, 116, 200, 0.07);
+}
+
+html[data-jf-theme="warm"] .jf-danger {
+  border-color: rgba(194, 71, 75, 0.26);
+  color: #b84a4e;
+}
+
+html[data-jf-theme="warm"] .jf-danger:hover:not(:disabled) {
+  background: rgba(194, 71, 75, 0.06);
+}
+
+html[data-jf-theme="warm"] .jf-step {
+  border-top-color: rgba(45, 84, 120, 0.08);
+}
+
+html[data-jf-theme="warm"] .jf-step-name {
+  color: #5e7285;
+}
+
+html[data-jf-theme="warm"] .jf-step-ok .jf-step-name {
+  color: #127a63;
+}
+
+html[data-jf-theme="warm"] .jf-step-bad .jf-step-name {
+  color: #b84a4e;
+}
+
+html[data-jf-theme="warm"] .jf-step-detail {
+  color: #8a9cab;
+}
+
+html[data-jf-theme="warm"] .jf-badge {
+  border-color: rgba(20, 122, 102, 0.35);
+  background: rgba(20, 122, 102, 0.06);
+  color: #127a63;
+}
+
+html[data-jf-theme="warm"] .jf-theme-card {
+  background: linear-gradient(180deg, #ffffff, #fdfbf6);
+  border-color: rgba(45, 84, 120, 0.12);
+}
+
+html[data-jf-theme="warm"] .jf-theme-card:hover {
+  border-color: rgba(44, 116, 200, 0.4);
+  box-shadow: 0 16px 34px rgba(38, 71, 104, 0.1);
+}
+
+html[data-jf-theme="warm"] .jf-theme-card-on {
+  border-color: #2c74c8;
+  box-shadow: 0 0 0 3px rgba(44, 116, 200, 0.1);
+}
+
+html[data-jf-theme="warm"] .jf-theme-card-head strong {
+  color: #22323f;
+}
+
+html[data-jf-theme="warm"] .jf-theme-card-head em {
+  border-color: rgba(44, 116, 200, 0.2);
+  color: #2c74c8;
+}
+
+html[data-jf-theme="warm"] .jf-theme-card-short,
+html[data-jf-theme="warm"] .jf-theme-card-desc,
+html[data-jf-theme="warm"] .jf-theme-hint {
+  color: #71838f;
+}
+
+/* 提示 */
+html[data-jf-theme="warm"] .jf-toast {
+  border-color: rgba(44, 116, 200, 0.2);
+  background: rgba(255, 255, 255, 0.97);
+  color: #22323f;
+  box-shadow: 0 14px 36px rgba(38, 71, 104, 0.16);
+}
+
+html[data-jf-theme="warm"] .jf-toast-ok {
+  border-color: rgba(20, 122, 102, 0.28);
+  color: #0f6b57;
+}
+
+html[data-jf-theme="warm"] .jf-toast-error {
+  border-color: rgba(194, 71, 75, 0.32);
+  color: #a63d40;
+}
+

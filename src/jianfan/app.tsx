@@ -22,14 +22,22 @@ import {
 } from "./api";
 import { InspireMode, type OpenedDoc } from "./inspire-mode";
 import { selectionMessages, toPlainText, type EditAction } from "./inspire";
-import { CloseIcon, DeskScene, FolderIcon, GearIcon, LogoMark, PenIcon, PlusIcon, SparkIcon } from "./pixels";
+import { CloseIcon, DeskScene, FolderIcon, GearIcon, LogoMark, MoonIcon, PenIcon, PlusIcon, SparkIcon, SunIcon } from "./pixels";
 
 type Mode = "inspire" | "studio";
+type Theme = "warm" | "night";
 type Toast = { text: string; kind: "ok" | "error" };
 type StudioDoc = { title: string; text: string; nonce: number; path?: string; fresh?: boolean };
 
 export function App() {
   const [mode, setMode] = useState<Mode>("inspire");
+  const [theme, setTheme] = useState<Theme>(() => {
+    try {
+      return localStorage.getItem("jianfan.theme") === "night" ? "night" : "warm";
+    } catch {
+      return "warm";
+    }
+  });
   const [store, setStore] = useState<StoreView>({
     connections: [],
     activeId: "",
@@ -47,6 +55,15 @@ export function App() {
   useEffect(() => {
     void loadStore().then(setStore).catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.jfTheme = theme;
+    try {
+      localStorage.setItem("jianfan.theme", theme);
+    } catch {
+      /* 存不了偏好也不影响写作 */
+    }
+  }, [theme]);
 
   useEffect(() => {
     if (!toast) return;
@@ -131,6 +148,14 @@ export function App() {
           >
             <span className={`jf-dot ${active ? "jf-dot-on" : ""}`} />
             <span className="jf-status-text">{active ? active.model : "未连接"}</span>
+          </button>
+          <button
+            className="jf-icon-btn jf-theme-toggle"
+            type="button"
+            onClick={() => setTheme(theme === "warm" ? "night" : "warm")}
+            title={theme === "warm" ? "晨光纸页 · 切换夜航" : "夜航 · 切换暖色"}
+          >
+            {theme === "warm" ? <SunIcon /> : <MoonIcon />}
           </button>
           <button className="jf-icon-btn" type="button" onClick={() => setSettingsOpen(true)} title="设置">
             <GearIcon />
@@ -257,6 +282,8 @@ export function App() {
       {settingsOpen ? (
         <SettingsDialog
           store={store}
+          theme={theme}
+          onThemeChange={setTheme}
           onClose={() => setSettingsOpen(false)}
           onChanged={(next) => {
             setStore(next);
@@ -623,12 +650,14 @@ function actionName(action: EditAction): string {
 
 function SettingsDialog(props: {
   store: StoreView;
+  theme: Theme;
+  onThemeChange: (theme: Theme) => void;
   onClose: () => void;
   onChanged: (store: StoreView) => void;
   notify: (toast: { text: string; kind: "ok" | "error" }) => void;
 }) {
-  const { store, onClose, onChanged, notify } = props;
-  const [tab, setTab] = useState<"connections" | "style" | "layout" | "about">("connections");
+  const { store, theme, onThemeChange, onClose, onChanged, notify } = props;
+  const [tab, setTab] = useState<"connections" | "appearance" | "style" | "layout" | "about">("connections");
   const [selected, setSelected] = useState<string | null>(store.activeId || store.connections[0]?.id || null);
   const [form, setForm] = useState<ConnectionInput>(() => blank());
   const [keyFilled, setKeyFilled] = useState(false);
@@ -728,6 +757,7 @@ function SettingsDialog(props: {
           <nav className="jf-settings-nav">
             {[
               ["connections", "连接"],
+              ["appearance", "外观"],
               ["style", "风格库"],
               ["layout", "排版"],
               ["about", "关于"],
@@ -876,6 +906,37 @@ function SettingsDialog(props: {
                     </button>
                   </div>
                 </div>
+              </div>
+            ) : null}
+
+            {tab === "appearance" ? (
+              <div className="jf-theme-picker">
+                <p className="jf-theme-title">写作时的光线</p>
+                <p className="jf-theme-sub">暖色模式偏纸页与晨光；夜航模式适合暗环境。切换只影响界面，不会改动文稿。</p>
+                <div className="jf-theme-grid">
+                  {([
+                    ["warm", "晨光纸页", "暖白纸面 · 底部浅蓝", "适合白天和长时间写作，字迹更柔和。"],
+                    ["night", "夜航", "深冷底色 · 蓝青微光", "适合低亮环境，保留一点橙色暖光。"],
+                  ] as const).map(([key, name, short, desc]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      className={theme === key ? "jf-theme-card jf-theme-card-on" : "jf-theme-card"}
+                      onClick={() => onThemeChange(key)}
+                    >
+                      <span className={`jf-theme-preview jf-theme-preview-${key}`}>
+                        <span className="jf-theme-preview-paper" />
+                      </span>
+                      <span className="jf-theme-card-head">
+                        <strong>{name}</strong>
+                        {theme === key ? <em>当前</em> : null}
+                      </span>
+                      <span className="jf-theme-card-short">{short}</span>
+                      <span className="jf-theme-card-desc">{desc}</span>
+                    </button>
+                  ))}
+                </div>
+                <p className="jf-theme-hint">也可以点顶栏右上角的太阳 / 月亮随时切换。</p>
               </div>
             ) : null}
 

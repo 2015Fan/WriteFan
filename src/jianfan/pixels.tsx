@@ -57,7 +57,7 @@ export function LogoMark({ size = 24 }: { size?: number }) {
       rows={SAIL}
       width={size}
       className="jf-logo-mark"
-      palette={{ c: "#bae6fd", b: "#38bdf8", o: "#fb923c" }}
+      palette={{ c: "#8fbdd1", b: "#4f87a2", o: "#e08a52" }}
     />
   );
 }
@@ -75,7 +75,7 @@ const SPARK = [
 ];
 
 export function SparkIcon({ size = 14 }: { size?: number }) {
-  return <PixelArt rows={SPARK} width={size} palette={{ c: "currentColor", o: "#fb923c" }} />;
+  return <PixelArt rows={SPARK} width={size} palette={{ c: "currentColor", o: "#e08a52" }} />;
 }
 
 const PEN = [
@@ -91,7 +91,7 @@ const PEN = [
 ];
 
 export function PenIcon({ size = 14 }: { size?: number }) {
-  return <PixelArt rows={PEN} width={size} palette={{ o: "currentColor", c: "#22d3ee" }} />;
+  return <PixelArt rows={PEN} width={size} palette={{ o: "currentColor", c: "#5fa3b5" }} />;
 }
 
 const PLUS = [
@@ -164,7 +164,7 @@ const EXPORT = [
 ];
 
 export function ExportIcon({ size = 14 }: { size?: number }) {
-  return <PixelArt rows={EXPORT} width={size} palette={{ c: "currentColor", o: "#fb923c" }} />;
+  return <PixelArt rows={EXPORT} width={size} palette={{ c: "currentColor", o: "currentColor" }} />;
 }
 
 const HERO = [
@@ -198,12 +198,12 @@ export function HeroScene({ width = 260 }: { width?: number }) {
       width={width}
       className="jf-hero-scene"
       palette={{
-        s: "#67e8f9",
-        M: "#fdba74",
-        S: "#dbeafe",
-        B: "#38bdf8",
-        O: "#fb923c",
-        w: "#0e7490",
+        s: "#8fb9c8",
+        M: "#eda463",
+        S: "#7fb2c8",
+        B: "#4f8199",
+        O: "#e08a52",
+        w: "#6fa8bf",
       }}
     />
   );
@@ -235,7 +235,40 @@ export function DeskScene({ width = 120 }: { width?: number }) {
       rows={DESK}
       width={width}
       className="jf-desk-scene"
-      palette={{ W: "#dbeafe", w: "#64748b", O: "#fb923c", C: "#22d3ee" }}
+      palette={{ W: "#e8f1f5", w: "#7e98a5", O: "#e08a52", c: "#5fa3b5" }}
     />
   );
+}
+
+const SUN = [
+  "...c...c.",
+  "....c.c..",
+  "..ooooo..",
+  ".oo...oo.",
+  ".o..o..o.",
+  ".oo...oo.",
+  "..ooooo..",
+  "....c.c..",
+  "...c...c.",
+];
+
+export function SunIcon({ size = 15 }: { size?: number }) {
+  return <PixelArt rows={SUN} width={size} palette={{ c: "currentColor", o: "#e0a05f" }} />;
+}
+
+const MOON = [
+  "...ccc....",
+  "..ccc.....",
+  ".ccc......",
+  ".ccc......",
+  ".ccc......",
+  ".ccc......",
+  ".ccc......",
+  "..ccc.....",
+  "...ccc....",
+  "......c...",
+];
+
+export function MoonIcon({ size = 15 }: { size?: number }) {
+  return <PixelArt rows={MOON} width={size} palette={{ c: "currentColor" }} />;
 }

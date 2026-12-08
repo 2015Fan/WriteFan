@@ -1,17 +1,23 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-jf-theme="warm">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>笺帆</title>
+    <script>
+      try {
+        document.documentElement.dataset.jfTheme =
+          localStorage.getItem("jianfan.theme") === "night" ? "night" : "warm";
+      } catch (error) {
+        document.documentElement.dataset.jfTheme = "warm";
+      }
+    </script>
     <style>
       html {
-        background: #f6f8fa;
+        background: #eef6fb;
       }
-      @media (prefers-color-scheme: dark) {
-        html {
-          background: #0d1117;
-        }
+      html[data-jf-theme="night"] {
+        background: #070b14;
       }
     </style>
   </head>
