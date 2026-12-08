@@ -691,7 +691,7 @@ html[data-jf-theme="ink"] .jf-hero-art-seal {
 }
 
 html[data-jf-theme="ink"] .jf-hero-img-ink {
-  mix-blend-mode: multiply;
+  mix-blend-mode: darken;
 }
 
 html[data-jf-theme] .jf-hero-eyebrow {
@@ -1652,25 +1652,28 @@ html[data-jf-theme] .jf-panel-art .jf-panel-rule {
 }
 
 html[data-jf-theme] .jf-studio-empty {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 56px clamp(28px, 5vw, 64px) 56px clamp(40px, 9vw, 150px);
   background:
     radial-gradient(760px 420px at 58% 34%, color-mix(in srgb, var(--rf-blue) 9%, transparent), transparent 66%);
 }
 
 html[data-jf-theme] .jf-studio-card {
-  width: min(520px, calc(100% - 96px));
-  padding: 44px 44px 38px;
-  border: 1px solid var(--rf-line-soft);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--rf-paper) 90%, transparent);
-  box-shadow:
-    0 34px 84px -54px rgba(12, 20, 34, 0.85),
-    inset 0 1px 0 rgba(255, 250, 235, 0.05);
-  backdrop-filter: blur(4px);
+  width: min(430px, 46%);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  text-align: left;
 }
 
 html[data-jf-theme] .jf-studio-eyebrow {
   display: block;
-  margin: 0 0 10px;
+  margin: 0 0 12px;
   color: var(--rf-muted);
   font-family: var(--rf-serif);
   font-size: 10px;
@@ -1678,39 +1681,37 @@ html[data-jf-theme] .jf-studio-eyebrow {
 }
 
 html[data-jf-theme] .jf-studio-art {
-  margin-bottom: 20px;
+  display: none;
+  margin-bottom: 22px;
   color: var(--rf-ink-2);
   opacity: 0.9;
 }
 
-html[data-jf-theme] .jf-studio-art svg {
-  width: 144px;
-  height: auto;
-}
-
 html[data-jf-theme] .jf-studio-card h2 {
-  margin: 0 0 12px;
+  margin: 0 0 14px;
   color: var(--rf-ink);
   font-family: var(--rf-serif);
-  font-size: 28px;
+  font-size: 34px;
   font-weight: 500;
+  line-height: 1.34;
   letter-spacing: 0.06em;
 }
 
 html[data-jf-theme] .jf-studio-card > p {
-  margin: 0 0 28px;
+  margin: 0 0 30px;
+  max-width: 27em;
   color: var(--rf-ink-2);
-  font-size: 13px;
-  line-height: 2.05;
+  font-size: 13.5px;
+  line-height: 2.1;
 }
 
 html[data-jf-theme] .jf-studio-card .jf-primary {
-  height: 38px;
-  padding: 0 22px;
+  height: 40px;
+  padding: 0 26px;
 }
 
 html[data-jf-theme] .jf-studio-card > .jf-muted {
-  margin-top: 20px;
+  margin-top: 22px;
   color: var(--rf-muted);
   font-size: 10.5px;
   letter-spacing: 0.08em;
@@ -3222,6 +3223,7 @@ html[data-jf-theme] .jf-editor-frame-corner {
     width: min(460px, 46%);
     overflow: hidden;
     pointer-events: none;
+    mix-blend-mode: darken;
   }
 
   html[data-jf-theme="ink"] .jf-app .jf-editor-art::before {
@@ -3233,7 +3235,6 @@ html[data-jf-theme] .jf-editor-frame-corner {
     position: absolute;
     inset: 0;
     background: url("./assets/theme-ink-figure.jpg") 100% 50% / auto 100% no-repeat;
-    mix-blend-mode: multiply;
     opacity: 0.72;
     -webkit-mask-image:
       linear-gradient(to left, #000 0%, #000 36%, rgba(0, 0, 0, 0.5) 60%, transparent 88%),
@@ -3302,17 +3303,17 @@ html[data-jf-theme] .jf-editor-frame-corner {
     display: block;
   }
 
+  html[data-jf-theme] .jf-studio-empty {
+    padding: 32px 24px;
+  }
+
   html[data-jf-theme] .jf-studio-card {
-    width: min(520px, calc(100% - 48px));
-    padding: 36px 28px 32px;
+    width: min(430px, calc(100% - 8px));
+    padding: 0;
   }
 
   html[data-jf-theme] .jf-studio-card h2 {
-    font-size: 24px;
-  }
-
-  html[data-jf-theme="star"] .jf-app .jf-studio-card h2 {
-    font-size: 25px;
+    font-size: 26px;
   }
 
   html[data-jf-theme] .jf-studio-eyebrow {
@@ -3348,7 +3349,7 @@ html[data-jf-theme="ink"] .jf-app .jf-pane {
 }
 
 html[data-jf-theme="ink"] .jf-hero-img-ink {
-  mix-blend-mode: multiply;
+  mix-blend-mode: darken;
 }
 
 /* ===== 主题细节：星夜的星点/旋涡/金色按键，水墨的笔墨线条，背景自然渐隐 ===== */
@@ -3374,7 +3375,6 @@ html[data-jf-theme="star"] .jf-hero-art::after {
 
 /* 星夜：细碎星点铺在创作区与首页底层，右上加一抹淡旋涡。 */
 html[data-jf-theme="star"] .jf-app .jf-editor-body,
-html[data-jf-theme="star"] .jf-app .jf-studio-empty,
 html[data-jf-theme="star"] .jf-app .jf-hero {
   background-image:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Cpath d='M100 100 m0 -6 a6 6 0 1 1 -6 6 a12 12 0 1 1 12 -12 a20 20 0 1 1 -20 20 a30 30 0 1 1 30 -30 a42 42 0 1 1 -42 42' fill='none' stroke='%23d8b563' stroke-opacity='0.10' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"),
@@ -3385,7 +3385,33 @@ html[data-jf-theme="star"] .jf-app .jf-hero {
   background-position: 96% 6%, 12px 8px, 90px 60px;
 }
 
-/* 创作模式空状态：星夜自画像 / 水墨李白，同样贴右缘渐隐。 */
+/* 星夜空状态：整页铺一层被压暗的星空，左深右亮，给文字与画像让位。 */
+html[data-jf-theme="star"] .jf-app .jf-studio-empty {
+  background-color: #050a15;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Cpath d='M100 100 m0 -6 a6 6 0 1 1 -6 6 a12 12 0 1 1 12 -12 a20 20 0 1 1 -20 20 a30 30 0 1 1 30 -30 a42 42 0 1 1 -42 42' fill='none' stroke='%23d8b563' stroke-opacity='0.10' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"),
+    radial-gradient(rgba(231, 199, 122, 0.16) 1px, transparent 1.5px),
+    radial-gradient(rgba(127, 180, 232, 0.12) 1px, transparent 1.5px),
+    linear-gradient(90deg, rgba(3, 7, 15, 0.97) 0%, rgba(4, 9, 18, 0.84) 34%, rgba(4, 10, 20, 0.52) 64%, rgba(4, 10, 20, 0.26) 100%),
+    linear-gradient(180deg, rgba(3, 7, 15, 0.52) 0%, rgba(3, 7, 15, 0.34) 42%, rgba(3, 7, 15, 0.58) 100%),
+    url("./assets/theme-star-hero.jpg");
+  background-repeat: no-repeat, repeat, repeat, no-repeat, no-repeat, no-repeat;
+  background-size: 340px 340px, 190px 170px, 260px 230px, auto, auto, cover;
+  background-position: 96% 6%, 12px 8px, 90px 60px, 0 0, 0 0, 72% 42%;
+}
+
+/* 夜航空状态：山水月亮做整页背景，压暗左半留出文字。 */
+html[data-jf-theme="night"] .jf-app .jf-studio-empty {
+  background-color: #02050a;
+  background-image:
+    linear-gradient(90deg, rgba(2, 5, 10, 0.97) 0%, rgba(2, 5, 10, 0.9) 30%, rgba(3, 8, 14, 0.62) 58%, rgba(3, 8, 14, 0.3) 82%, rgba(3, 8, 14, 0.18) 100%),
+    url("./assets/hero-night.jpg");
+  background-repeat: no-repeat, no-repeat;
+  background-size: auto, cover;
+  background-position: 0 0, 66% 24%;
+}
+
+/* 创作模式空状态：星夜自画像 / 水墨李白，与版面留出呼吸，不贴边。 */
 html[data-jf-theme] .jf-studio-empty {
   position: relative;
   overflow: hidden;
@@ -3418,7 +3444,10 @@ html[data-jf-theme] .jf-studio-empty-cap {
 @media (min-width: 761px) {
   html[data-jf-theme="star"] .jf-app .jf-studio-empty-art {
     display: block;
-    width: min(560px, 54%);
+    top: 42px;
+    right: 36px;
+    bottom: 42px;
+    width: min(560px, 42vw);
   }
 
   html[data-jf-theme="star"] .jf-app .jf-studio-empty-art::after {
@@ -3429,10 +3458,12 @@ html[data-jf-theme] .jf-studio-empty-cap {
     opacity: 0.9;
     -webkit-mask-image:
       linear-gradient(to left, #000 0%, #000 42%, rgba(0, 0, 0, 0.45) 68%, transparent 93%),
+      linear-gradient(to right, #000 0%, #000 92%, transparent 100%),
       linear-gradient(to bottom, transparent 0%, #000 5%, #000 95%, transparent 100%);
     -webkit-mask-composite: source-in;
     mask-image:
       linear-gradient(to left, #000 0%, #000 42%, rgba(0, 0, 0, 0.45) 68%, transparent 93%),
+      linear-gradient(to right, #000 0%, #000 92%, transparent 100%),
       linear-gradient(to bottom, transparent 0%, #000 5%, #000 95%, transparent 100%);
     mask-composite: intersect;
   }
@@ -3450,7 +3481,11 @@ html[data-jf-theme] .jf-studio-empty-cap {
 
   html[data-jf-theme="ink"] .jf-app .jf-studio-empty-art {
     display: block;
-    width: min(480px, 48%);
+    top: 42px;
+    right: 36px;
+    bottom: 42px;
+    width: min(480px, 38vw);
+    mix-blend-mode: darken;
   }
 
   html[data-jf-theme="ink"] .jf-app .jf-studio-empty-art::after {
@@ -3458,15 +3493,16 @@ html[data-jf-theme] .jf-studio-empty-cap {
     position: absolute;
     inset: 0;
     background: url("./assets/theme-ink-figure.jpg") 100% 50% / auto 100% no-repeat;
-    mix-blend-mode: multiply;
     opacity: 0.72;
     -webkit-mask-image:
       linear-gradient(to left, #000 0%, #000 36%, rgba(0, 0, 0, 0.5) 60%, transparent 88%),
-      linear-gradient(to bottom, transparent 0%, #000 6%, #000 94%, transparent 100%);
+      linear-gradient(to right, #000 0%, #000 94%, transparent 100%),
+      linear-gradient(to bottom, transparent 0%, #000 7%, #000 93%, transparent 100%);
     -webkit-mask-composite: source-in;
     mask-image:
       linear-gradient(to left, #000 0%, #000 36%, rgba(0, 0, 0, 0.5) 60%, transparent 88%),
-      linear-gradient(to bottom, transparent 0%, #000 6%, #000 94%, transparent 100%);
+      linear-gradient(to right, #000 0%, #000 94%, transparent 100%),
+      linear-gradient(to bottom, transparent 0%, #000 7%, #000 93%, transparent 100%);
     mask-composite: intersect;
   }
 
@@ -3534,21 +3570,8 @@ html[data-jf-theme="star"] .jf-app .jf-studio-frame-corner-bl {
   bottom: -6px;
 }
 
-html[data-jf-theme="star"] .jf-app .jf-studio-card {
-  border-color: rgba(226, 194, 118, 0.2);
-  background: linear-gradient(180deg, rgba(14, 24, 41, 0.9), rgba(6, 11, 22, 0.94));
-  box-shadow:
-    0 36px 90px -58px rgba(0, 0, 0, 0.9),
-    inset 0 1px 0 rgba(255, 246, 220, 0.05);
-}
-
 html[data-jf-theme="star"] .jf-app .jf-studio-eyebrow {
   color: rgba(231, 199, 122, 0.58);
-}
-
-html[data-jf-theme="star"] .jf-app .jf-studio-card h2 {
-  font-size: 30px;
-  letter-spacing: 0.1em;
 }
 
 html[data-jf-theme="ink"] .jf-app .jf-studio-frame {
@@ -3559,16 +3582,23 @@ html[data-jf-theme="ink"] .jf-app .jf-studio-frame::before {
   border-color: rgba(43, 39, 34, 0.16);
 }
 
-html[data-jf-theme="ink"] .jf-app .jf-studio-card {
-  border-color: rgba(43, 39, 34, 0.2);
-  background: linear-gradient(180deg, #fbf6ea, #f7efe0);
-  box-shadow:
-    0 24px 60px -50px rgba(64, 50, 32, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.6);
-}
-
 html[data-jf-theme="ink"] .jf-app .jf-studio-eyebrow {
   color: rgba(84, 71, 54, 0.62);
+}
+
+@media (max-width: 1160px) and (min-width: 761px) {
+  html[data-jf-theme] .jf-app .jf-studio-card {
+    width: min(430px, 52%);
+  }
+
+  html[data-jf-theme] .jf-app .jf-studio-card h2 {
+    font-size: 30px;
+  }
+
+  html[data-jf-theme] .jf-app .jf-studio-empty-art {
+    width: min(420px, 34vw);
+    right: 24px;
+  }
 }
 
 
