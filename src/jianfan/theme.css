@@ -3075,7 +3075,7 @@ html[data-jf-theme="star"] .jf-editor-area {
   border-color: rgba(226, 194, 118, 0.16);
   background:
     linear-gradient(180deg, rgba(6, 12, 23, 0.74) 0%, rgba(6, 12, 23, 0.82) 58%, rgba(6, 12, 23, 0.9) 100%),
-    url("./assets/theme-star-studio.jpg") 84% 8% / auto 112% no-repeat,
+    url("./assets/theme-star-studio.png") 84% 8% / auto 112% no-repeat,
     #07101d;
   color: #e9dfca;
   caret-color: #e7c06a;

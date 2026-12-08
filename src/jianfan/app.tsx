@@ -1344,6 +1344,13 @@ const StudioPane = forwardRef<StudioHandle, StudioPaneProps>(function StudioPane
   if (!doc) {
     return (
       <div className="jf-studio-empty">
+        <div className="jf-studio-empty-art" aria-hidden="true">
+          <span className="jf-studio-empty-cap jf-studio-empty-cap-star">VINCENT · 1889</span>
+          <span className="jf-studio-empty-cap jf-studio-empty-cap-ink">
+            <span className="jf-editor-art-seal">诗</span>
+            <span className="jf-editor-art-vertical">李白行吟</span>
+          </span>
+        </div>
         <div className="jf-studio-card">
           <div className="jf-studio-art" aria-hidden="true">
             <InkPage width={176} />

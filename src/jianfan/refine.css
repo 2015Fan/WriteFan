@@ -3176,7 +3176,7 @@ html[data-jf-theme] .jf-editor-frame-corner {
     content: "";
     position: absolute;
     inset: 0;
-    background: url("./assets/theme-star-studio.jpg") 100% 50% / auto 100% no-repeat;
+    background: url("./assets/theme-star-studio.png") 100% 50% / auto 100% no-repeat;
     opacity: 0.9;
     -webkit-mask-image:
       linear-gradient(to left, #000 0%, #000 40%, rgba(0, 0, 0, 0.45) 66%, transparent 92%),
@@ -3331,6 +3331,7 @@ html[data-jf-theme="star"] .jf-hero-art::after {
 
 /* 星夜：细碎星点铺在创作区与首页底层，右上加一抹淡旋涡。 */
 html[data-jf-theme="star"] .jf-app .jf-editor-body,
+html[data-jf-theme="star"] .jf-app .jf-studio-empty,
 html[data-jf-theme="star"] .jf-app .jf-hero {
   background-image:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Cpath d='M100 100 m0 -6 a6 6 0 1 1 -6 6 a12 12 0 1 1 12 -12 a20 20 0 1 1 -20 20 a30 30 0 1 1 30 -30 a42 42 0 1 1 -42 42' fill='none' stroke='%23d8b563' stroke-opacity='0.10' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"),
@@ -3339,6 +3340,101 @@ html[data-jf-theme="star"] .jf-app .jf-hero {
   background-repeat: no-repeat, repeat, repeat;
   background-size: 340px 340px, 190px 170px, 260px 230px;
   background-position: 96% 6%, 12px 8px, 90px 60px;
+}
+
+/* 创作模式空状态：星夜自画像 / 水墨李白，同样贴右缘渐隐。 */
+html[data-jf-theme] .jf-studio-empty {
+  position: relative;
+  overflow: hidden;
+}
+
+html[data-jf-theme] .jf-studio-card {
+  position: relative;
+  z-index: 2;
+}
+
+html[data-jf-theme] .jf-studio-empty-art {
+  display: none;
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+html[data-jf-theme] .jf-studio-empty-cap {
+  display: none;
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  user-select: none;
+}
+
+@media (min-width: 761px) {
+  html[data-jf-theme="star"] .jf-app .jf-studio-empty-art {
+    display: block;
+    width: min(560px, 54%);
+  }
+
+  html[data-jf-theme="star"] .jf-app .jf-studio-empty-art::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: url("./assets/theme-star-studio.png") 100% 50% / auto 100% no-repeat;
+    opacity: 0.9;
+    -webkit-mask-image:
+      linear-gradient(to left, #000 0%, #000 42%, rgba(0, 0, 0, 0.45) 68%, transparent 93%),
+      linear-gradient(to bottom, transparent 0%, #000 5%, #000 95%, transparent 100%);
+    -webkit-mask-composite: source-in;
+    mask-image:
+      linear-gradient(to left, #000 0%, #000 42%, rgba(0, 0, 0, 0.45) 68%, transparent 93%),
+      linear-gradient(to bottom, transparent 0%, #000 5%, #000 95%, transparent 100%);
+    mask-composite: intersect;
+  }
+
+  html[data-jf-theme="star"] .jf-app .jf-studio-empty-cap-star {
+    display: inline-flex;
+    right: 22px;
+    bottom: 44px;
+    color: rgba(231, 199, 122, 0.55);
+    font-family: var(--rf-serif);
+    font-size: 10px;
+    letter-spacing: 0.4em;
+    text-transform: uppercase;
+  }
+
+  html[data-jf-theme="ink"] .jf-app .jf-studio-empty-art {
+    display: block;
+    width: min(480px, 48%);
+  }
+
+  html[data-jf-theme="ink"] .jf-app .jf-studio-empty-art::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: url("./assets/theme-ink-figure.jpg") 100% 50% / auto 100% no-repeat;
+    mix-blend-mode: multiply;
+    opacity: 0.72;
+    -webkit-mask-image:
+      linear-gradient(to left, #000 0%, #000 36%, rgba(0, 0, 0, 0.5) 60%, transparent 88%),
+      linear-gradient(to bottom, transparent 0%, #000 6%, #000 94%, transparent 100%);
+    -webkit-mask-composite: source-in;
+    mask-image:
+      linear-gradient(to left, #000 0%, #000 36%, rgba(0, 0, 0, 0.5) 60%, transparent 88%),
+      linear-gradient(to bottom, transparent 0%, #000 6%, #000 94%, transparent 100%);
+    mask-composite: intersect;
+  }
+
+  html[data-jf-theme="ink"] .jf-app .jf-studio-empty-cap-ink {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    right: 18px;
+    top: 22px;
+  }
 }
 
 /* 星夜按键与描边：金色渐变主按钮、星徽眉题、金色聚焦。 */
