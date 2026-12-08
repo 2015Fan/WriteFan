@@ -3140,6 +3140,19 @@ html[data-jf-theme] .jf-editor-art-caption {
   user-select: none;
 }
 
+html[data-jf-theme] .jf-editor-frame {
+  display: none;
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+}
+
+html[data-jf-theme] .jf-editor-frame-corner {
+  display: none;
+  position: absolute;
+  pointer-events: none;
+}
+
 @media (min-width: 761px) {
   /* 星夜创作页：自画像贴右缘整幅渐隐，不留浮空画框与右侧空白。 */
   html[data-jf-theme="star"] .jf-app .jf-editor-art {
@@ -3154,19 +3167,9 @@ html[data-jf-theme] .jf-editor-art-caption {
     pointer-events: none;
   }
 
+  /* 不铺整块压色，交给图像自身的渐隐遮罩，避免出现方框色差。 */
   html[data-jf-theme="star"] .jf-app .jf-editor-art::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    background: linear-gradient(
-      90deg,
-      rgba(5, 10, 21, 0.92) 0%,
-      rgba(5, 10, 21, 0.72) 34%,
-      rgba(5, 10, 21, 0.34) 62%,
-      rgba(5, 10, 21, 0.06) 88%,
-      transparent 100%
-    );
+    display: none;
   }
 
   html[data-jf-theme="star"] .jf-app .jf-editor-art::after {
@@ -3206,17 +3209,7 @@ html[data-jf-theme] .jf-editor-art-caption {
   }
 
   html[data-jf-theme="ink"] .jf-app .jf-editor-art::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    background: linear-gradient(
-      90deg,
-      rgba(246, 239, 225, 0.9) 0%,
-      rgba(246, 239, 225, 0.66) 36%,
-      rgba(246, 239, 225, 0.3) 64%,
-      transparent 92%
-    );
+    display: none;
   }
 
   html[data-jf-theme="ink"] .jf-app .jf-editor-art::after {
@@ -3247,7 +3240,7 @@ html[data-jf-theme] .jf-editor-art-caption {
     display: inline-flex;
     align-items: center;
     right: 18px;
-    bottom: 14px;
+    bottom: 54px;
     color: rgba(231, 199, 122, 0.55);
     font-family: var(--rf-serif);
     font-size: 10px;
@@ -3303,17 +3296,12 @@ html[data-jf-theme] .jf-app .jf-body-inspire .jf-chat::-webkit-scrollbar {
   display: none;
 }
 
-/* 水墨创作区与全局宣纸同色，避免色块拼接。 */
+/* 水墨创作区与全局宣纸同一张底，去掉所有分块色差。 */
 html[data-jf-theme="ink"] .jf-app .jf-body-studio,
-html[data-jf-theme="ink"] .jf-app .jf-editor {
-  background:
-    radial-gradient(900px 520px at 78% 0%, rgba(168, 132, 84, 0.06), transparent 64%),
-    #f6efe1;
-}
-
+html[data-jf-theme="ink"] .jf-app .jf-editor,
 html[data-jf-theme="ink"] .jf-app .jf-main,
 html[data-jf-theme="ink"] .jf-app .jf-pane {
-  background: #f6efe1;
+  background: transparent;
 }
 
 html[data-jf-theme="ink"] .jf-hero-img-ink {
@@ -3412,4 +3400,112 @@ html[data-jf-theme="ink"] .jf-app .jf-primary:hover:not(:disabled) {
 
 html[data-jf-theme="ink"] .jf-app .jf-hero-box {
   border-color: rgba(88, 72, 51, 0.24);
+}
+
+/* 星夜画框：一圈渐隐的金线，四角各一枚小星，把“星空”落到界面骨架里。 */
+html[data-jf-theme="star"] .jf-app .jf-editor-frame {
+  display: block;
+  inset: 22px 26px;
+}
+
+html[data-jf-theme="star"] .jf-app .jf-editor-frame::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(226, 194, 118, 0.32);
+  border-radius: 3px;
+  -webkit-mask-image:
+    linear-gradient(90deg, transparent 0%, #000 14%, #000 74%, rgba(0, 0, 0, 0.5) 92%, transparent 100%),
+    linear-gradient(180deg, transparent 0%, #000 9%, #000 91%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(90deg, transparent 0%, #000 14%, #000 74%, rgba(0, 0, 0, 0.5) 92%, transparent 100%),
+    linear-gradient(180deg, transparent 0%, #000 9%, #000 91%, transparent 100%);
+  mask-composite: intersect;
+}
+
+html[data-jf-theme="star"] .jf-app .jf-editor-frame-corner {
+  display: block;
+  position: absolute;
+  color: rgba(231, 199, 122, 0.55);
+  font-size: 12px;
+  line-height: 1;
+  text-shadow: 0 0 8px rgba(231, 199, 122, 0.35);
+}
+
+html[data-jf-theme="star"] .jf-app .jf-editor-frame-corner-tl {
+  top: -7px;
+  left: -6px;
+}
+
+html[data-jf-theme="star"] .jf-app .jf-editor-frame-corner-tr {
+  top: -7px;
+  right: -6px;
+}
+
+html[data-jf-theme="star"] .jf-app .jf-editor-frame-corner-bl {
+  bottom: -7px;
+  left: -6px;
+}
+
+html[data-jf-theme="star"] .jf-app .jf-editor-frame-corner-br {
+  bottom: -7px;
+  right: -6px;
+}
+
+/* 星夜次级按钮也走金色描边，避免只有主按钮是金色。 */
+html[data-jf-theme="star"] .jf-app .jf-ghost,
+html[data-jf-theme="star"] .jf-app .jf-styles-btn {
+  border-color: rgba(226, 194, 118, 0.22);
+  color: #d9cba8;
+}
+
+html[data-jf-theme="star"] .jf-app .jf-ghost:hover,
+html[data-jf-theme="star"] .jf-app .jf-styles-btn:hover {
+  border-color: rgba(226, 194, 118, 0.46);
+  color: #e7c06a;
+}
+
+/* 星夜顶栏底线换成金色渐隐，别是一条冷灰硬线。 */
+html[data-jf-theme="star"] .jf-app .jf-top {
+  border-bottom: 0;
+}
+
+html[data-jf-theme="star"] .jf-app .jf-top::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(226, 194, 118, 0.16) 18%,
+    rgba(226, 194, 118, 0.34) 50%,
+    rgba(226, 194, 118, 0.16) 82%,
+    transparent 100%
+  );
+}
+
+/* 水墨：创作区四周一圈很淡的宣纸边，像纸张的边缘。 */
+html[data-jf-theme="ink"] .jf-app .jf-editor-frame {
+  display: block;
+  inset: 22px 24px;
+}
+
+html[data-jf-theme="ink"] .jf-app .jf-editor-frame::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(88, 72, 51, 0.14);
+  border-radius: 2px;
+  -webkit-mask-image:
+    linear-gradient(90deg, transparent 0%, #000 12%, #000 70%, transparent 100%),
+    linear-gradient(180deg, transparent 0%, #000 8%, #000 92%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(90deg, transparent 0%, #000 12%, #000 70%, transparent 100%),
+    linear-gradient(180deg, transparent 0%, #000 8%, #000 92%, transparent 100%);
+  mask-composite: intersect;
 }

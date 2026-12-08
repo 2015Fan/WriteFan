@@ -1387,6 +1387,12 @@ const StudioPane = forwardRef<StudioHandle, StudioPaneProps>(function StudioPane
             <span className="jf-editor-art-vertical">李白行吟</span>
           </span>
         </div>
+        <span className="jf-editor-frame" aria-hidden="true">
+          <span className="jf-editor-frame-corner jf-editor-frame-corner-tl">✦</span>
+          <span className="jf-editor-frame-corner jf-editor-frame-corner-tr">✦</span>
+          <span className="jf-editor-frame-corner jf-editor-frame-corner-bl">✦</span>
+          <span className="jf-editor-frame-corner jf-editor-frame-corner-br">✦</span>
+        </span>
         <textarea
         ref={areaRef}
         className="jf-editor-area"
