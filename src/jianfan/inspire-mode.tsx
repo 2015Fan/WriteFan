@@ -21,7 +21,7 @@ import {
 import { GlyphExport, GlyphPen, GlyphSpark } from "./glyphs";
 import heroNight from "./assets/hero-night.jpg";
 import heroStar from "./assets/theme-star-hero.jpg";
-import heroInk from "./assets/theme-ink-hero.jpg";
+import heroInk from "./assets/theme-ink-figure.jpg";
 
 type Phase = "idle" | "analyzing" | "clarify" | "outline" | "drafting" | "done";
 type Toast = { text: string; kind: "ok" | "error" };
