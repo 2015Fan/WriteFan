@@ -1344,6 +1344,12 @@ const StudioPane = forwardRef<StudioHandle, StudioPaneProps>(function StudioPane
   if (!doc) {
     return (
       <div className="jf-studio-empty">
+        <span className="jf-studio-frame" aria-hidden="true">
+          <span className="jf-studio-frame-corner jf-studio-frame-corner-tl">✦</span>
+          <span className="jf-studio-frame-corner jf-studio-frame-corner-tr">✦</span>
+          <span className="jf-studio-frame-corner jf-studio-frame-corner-br">✦</span>
+          <span className="jf-studio-frame-corner jf-studio-frame-corner-bl">✦</span>
+        </span>
         <div className="jf-studio-empty-art" aria-hidden="true">
           <span className="jf-studio-empty-cap jf-studio-empty-cap-star">VINCENT · 1889</span>
           <span className="jf-studio-empty-cap jf-studio-empty-cap-ink">
@@ -1355,6 +1361,7 @@ const StudioPane = forwardRef<StudioHandle, StudioPaneProps>(function StudioPane
           <div className="jf-studio-art" aria-hidden="true">
             <InkPage width={176} />
           </div>
+          <span className="jf-studio-eyebrow">本地文稿 · 待落笔</span>
           <h2>创作区还没有稿子</h2>
           <p>在灵感模式写完一篇，点「转入创作」，稿子会变成 txt 出现在这里，可以直接改、选中改写。</p>
           <button className="jf-primary" type="button" onClick={onGoInspire}>
