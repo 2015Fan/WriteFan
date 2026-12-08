@@ -29,6 +29,63 @@ export const DEFAULT_WORDS = 5000;
 const STYLE_RULE =
   "读者是想写点东西的普通人。语言自然、具体，少形容词，不喊口号，不写“在这个快节奏的时代”这类空话。";
 
+const CN_DIGITS: Record<string, number> = {
+  零: 0,
+  一: 1,
+  二: 2,
+  两: 2,
+  三: 3,
+  四: 4,
+  五: 5,
+  六: 6,
+  七: 7,
+  八: 8,
+  九: 9,
+};
+
+/** 把“两百/三百/一千二”这类中文数字换成阿拉伯数字。 */
+function chineseNumber(text: string): number {
+  let total = 0;
+  let section = 0;
+  let digit = 0;
+  for (const char of text) {
+    if (CN_DIGITS[char] !== undefined) {
+      digit = CN_DIGITS[char];
+      continue;
+    }
+    if (char === "十" || char === "百" || char === "千") {
+      const unit = char === "十" ? 10 : char === "百" ? 100 : 1000;
+      section += (digit || 1) * unit;
+      digit = 0;
+      continue;
+    }
+    if (char === "万") {
+      total += (section + digit) * 10000;
+      section = 0;
+      digit = 0;
+    }
+  }
+  return total + section + digit;
+}
+
+/**
+ * 从用户那句话里读字数。只在“数字 + 字/词”这种明确说法上生效，
+ * 避免把“第 2 节”“2026 年”当成目标字数。
+ */
+export function inferTargetWords(topic: string): number | null {
+  const ascii = topic.match(/(\d{2,5})\s*(?:个)?\s*(?:字|字符|词)/);
+  if (ascii) {
+    const value = Number(ascii[1]);
+    if (value >= 50 && value <= 20000) return value;
+  }
+  const cn = topic.match(/([零一二两三四五六七八九十百千万]{1,8})\s*(?:个)?\s*(?:字|词)/);
+  if (cn) {
+    const value = chineseNumber(cn[1]);
+    if (value >= 50 && value <= 20000) return value;
+  }
+  return null;
+}
+
 /** 从模型输出里抠出第一段 JSON，容忍 ```json 围栏和前后废话。 */
 export function parseJsonLoose<T>(text: string): T {
   const cleaned = text.replace(/```(?:json)?/gi, "").trim();
@@ -61,7 +118,10 @@ export async function analyzeTopic(
     },
     {
       role: "user",
-      content: `主题或想法：${topic}\n目标字数：${targetWords}\n请判断文体，给出 3 条你会先假定成立的写作前提。`,
+      content:
+        `主题或想法：${topic}\n目标字数：${targetWords}\n` +
+        `请判断文体，给出 3 条你会先假定成立的写作前提。` +
+        `用户说的篇幅就是上限，不要擅自放大；200 字就按 200 字写，不要按长文规划。`,
     },
   ]);
   const raw = parseJsonLoose<Partial<Analysis>>(text);
@@ -116,6 +176,15 @@ export async function makeOutline(
   known: { q: string; a: string }[],
   targetWords: number,
 ): Promise<Section[]> {
+  const total = Math.max(50, Math.round(targetWords));
+  const plan =
+    total <= 300
+      ? `只分 1 节，这一节就是 ${total} 字，不要再拆`
+      : total <= 900
+        ? `分 2–3 节，合计约 ${total} 字，每节 150–450 字`
+        : total <= 2000
+          ? `分 3–4 节，合计约 ${total} 字，每节 300–700 字`
+          : `分 5–7 节，合计约 ${total} 字，每节 500–1200 字`;
   const knownText =
     known.length === 0
       ? "（无）"
@@ -125,18 +194,37 @@ export async function makeOutline(
       role: "system",
       content:
         "你是中文写作策划。只输出 JSON：{\"sections\":[{\"title\":\"小节标题\",\"words\":数字}]}。" +
-        `分 5–7 节，字数合计约 ${targetWords}，每节 500–1200 字。标题要具体，不要“引言/结语”这类空标题。`,
+        `${plan}。` +
+        "小节标题必须指向正文内容本身，写这一节要讲什么；" +
+        "不要出现“如何写/怎么写/句式如何建立/语气取舍/方法/技巧/过渡设计”这类写作过程标题。" +
+        "标题要具体，不要“引言/结语”这类空标题。",
     },
     {
       role: "user",
-      content: `主题：${topic}\n文体：${analysis.genre}\n理解：${analysis.summary}\n问答：\n${knownText}\n请给出分节大纲。`,
+      content:
+        `主题：${topic}\n文体：${analysis.genre}\n理解：${analysis.summary}\n问答：\n${knownText}\n` +
+        `请给出分节大纲。这是一篇给读者看的成品，不是写作教程；` +
+        `如果文体是发言稿、开场白或书信，每一节都应当是可直接使用的内容。`,
     },
   ], 1500);
   const raw = parseJsonLoose<{ sections?: Section[] }>(text);
-  const sections = (raw.sections ?? [])
+  let sections = (raw.sections ?? [])
     .filter((s) => s && s.title)
     .map((s) => ({ title: String(s.title).trim(), words: Number(s.words) || 700 }));
   if (sections.length === 0) throw new Error("大纲为空，换个模型或重试");
+
+  const maxSections = total <= 300 ? 1 : total <= 900 ? 3 : total <= 2000 ? 4 : 7;
+  sections = sections.slice(0, maxSections);
+
+  // 小篇幅尤其容易被模型放大；按总量收一次，别让 200 字变成 5000 字。
+  const sum = sections.reduce((value, section) => value + section.words, 0);
+  if (sum > 0 && (total <= 1600 || Math.abs(sum - total) > total * 0.3)) {
+    const factor = total / sum;
+    sections = sections.map((section) => ({
+      ...section,
+      words: Math.max(50, Math.round(section.words * factor)),
+    }));
+  }
   return sections.slice(0, 8);
 }
 
@@ -182,11 +270,18 @@ export async function writeSection(
   const resume = input.written.trim()
     ? `\n这一节已经写到：\n"""${input.written.slice(-500)}"""\n请接着往下写，不要重复已有内容。`
     : "";
+  const opening = input.written.trim()
+    ? "你已经写了这一节的一部分，不要重复小标题，直接从已有正文后面接着写。"
+    : input.total > 1
+      ? `以小标题「## ${input.section.title}」开头，只写这一节。`
+      : "直接写这一节的正文，不要写小标题，也不要重复全文标题。";
   const messages: ChatMessage[] = [
     {
       role: "system",
       content:
-        "你是中文写作者，直接写正文。不要解释、不要总结、不要列提纲。" +
+        "你是中文写作者，直接写作品正文。不要解释、不要总结、不要列提纲。" +
+        "不要写创作过程、写作方法、遣词造句的自我评论；" +
+        "即使小节标题看起来像在讲方法，也要把这一节写成成品内容，而不是写“我如何写”。" +
         "严格按给定的字数和上限收尾，不要写超。" +
         STYLE_RULE +
         style,
@@ -197,8 +292,9 @@ export async function writeSection(
         `全文主题：${input.topic}\n文体：${input.analysis.genre}\n大纲：\n${input.outline}\n\n` +
         `上一节结尾：${input.previousTail || "（这是第一节）"}\n` +
         `现在只写第 ${input.index + 1}/${input.total} 节：${input.section.title}，目标 ${input.section.words} 字。` +
-        `写到目标字数就收尾，硬上限 ${Math.max(200, Math.round(input.section.words * 1.12))} 字，宁短勿长。` +
-        `以小标题「## ${input.section.title}」开头，只写这一节。` +
+        `这一节必须是可直接放进成品的正文：不要写“我为什么这样写”“句式怎么选”这类元叙述。` +
+        `写到目标字数就收尾，硬上限 ${Math.max(80, Math.round(input.section.words * 1.12))} 字，宁短勿长。` +
+        opening +
         resume,
     },
   ];

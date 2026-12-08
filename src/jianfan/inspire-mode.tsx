@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { exportTxt, saveDoc, saveTemp, type Connection } from "./api";
+import { exportTxt, saveDoc, saveTemp, saveText, type Connection } from "./api";
 import {
   DEFAULT_WORDS,
   analyzeTopic,
   askQuestions,
   countWords,
   findFlags,
+  inferTargetWords,
   makeOutline,
   sectionsToText,
   textToSections,
   titleFromMarkdown,
+  toPlainText,
   writeSection,
   type Analysis,
   type Flag,
@@ -41,14 +43,17 @@ interface Props {
   newSession: number;
   onNeedConnection: () => void;
   onDocsChanged: () => void;
+  onSavedPathChange?: (path: string) => void;
   onTransfer: (markdown: string, title: string) => void;
+  onWritingChange?: (writing: boolean) => void;
+  onDraftGuardChange?: (guarded: boolean) => void;
   notify: (toast: Toast) => void;
 }
 
 const MAX_QUESTIONS = 15;
 
 export function InspireMode(props: Props) {
-  const { conn, workspace, styleText, openedDoc, newSession, onNeedConnection, onDocsChanged, onTransfer, notify } =
+  const { conn, workspace, styleText, openedDoc, newSession, onNeedConnection, onDocsChanged, onSavedPathChange, onTransfer, onWritingChange, onDraftGuardChange, notify } =
     props;
 
   const [phase, setPhase] = useState<Phase>("idle");
@@ -70,32 +75,67 @@ export function InspireMode(props: Props) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const [opened, setOpened] = useState(false);
+  const [partial, setPartial] = useState(false);
+  const [flagsOpen, setFlagsOpen] = useState(false);
 
   const cancelRef = useRef<(() => void) | null>(null);
   const runToken = useRef(0);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const draftTurnRef = useRef<HTMLDivElement>(null);
+  const askTurnRef = useRef<HTMLDivElement>(null);
+  const outlineTurnRef = useRef<HTMLDivElement>(null);
+  const followRef = useRef(true);
+  const completedRef = useRef(-1);
+  const savedPathRef = useRef("");
 
   const title = useMemo(
     () => analysis?.title?.trim() || topic.trim().slice(0, 30) || "未命名",
     [analysis?.title, topic],
   );
-  const words = countWords(draft);
+  const words = countWords(toPlainText(draft.replace(/^#\s.*$/m, "")));
   const targetWords = analysis?.targetWords || DEFAULT_WORDS;
+  const hintedWords = inferTargetWords(input);
 
   const scrollToEnd = useCallback(() => {
     const el = scroller.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, []);
 
+  const scrollToTurn = useCallback((node: HTMLElement | null, offset = 18) => {
+    const el = scroller.current;
+    if (!el || !node) return;
+    const delta = node.getBoundingClientRect().top - el.getBoundingClientRect().top;
+    el.scrollTop = Math.max(0, el.scrollTop + delta - offset);
+  }, []);
+
+  const keepFollowing = useCallback(() => {
+    const el = scroller.current;
+    if (!el) return;
+    followRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 56;
+  }, []);
+
   useEffect(() => {
     if (opened) {
       const el = scroller.current;
       if (el) el.scrollTop = 0;
+      followRef.current = true;
       return;
     }
-    scrollToEnd();
-  }, [scrollToEnd, phase, draft.length, batch.length, qa.length, flags.length, opened]);
+    if (phase === "clarify") {
+      followRef.current = false;
+      requestAnimationFrame(() => scrollToTurn(askTurnRef.current));
+      return;
+    }
+    if (phase === "outline") {
+      followRef.current = false;
+      requestAnimationFrame(() => scrollToTurn(outlineTurnRef.current));
+      return;
+    }
+    if (followRef.current) {
+      scrollToEnd();
+    }
+  }, [scrollToEnd, scrollToTurn, phase, draft.length, batch.length, opened]);
 
   const resetSession = useCallback(() => {
     runToken.current += 1;
@@ -116,16 +156,30 @@ export function InspireMode(props: Props) {
     setFlags([]);
     setHighlight("");
     setSavedPath("");
+    savedPathRef.current = "";
+    onSavedPathChange?.("");
     setNote("");
     setBusy(false);
     setInput("");
     setOpened(false);
-  }, []);
+    setPartial(false);
+    setFlagsOpen(false);
+    completedRef.current = -1;
+    followRef.current = true;
+  }, [onSavedPathChange]);
 
   useEffect(() => {
     if (newSession > 0) resetSession();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [newSession]);
+
+  useEffect(() => {
+    onWritingChange?.(streaming || paused);
+  }, [streaming, paused, onWritingChange]);
+
+  useEffect(() => {
+    onDraftGuardChange?.(phase === "analyzing" || phase === "clarify" || phase === "outline");
+  }, [phase, onDraftGuardChange]);
 
   useEffect(() => {
     if (!openedDoc) return;
@@ -139,14 +193,20 @@ export function InspireMode(props: Props) {
     setPhase("done");
     setFlags([]);
     setSavedPath(openedDoc.path);
+    savedPathRef.current = openedDoc.path;
+    onSavedPathChange?.(openedDoc.path);
     setOutlineText("");
     setAnalysis(null);
     setQa([]);
     setBatch([]);
     setPaused(false);
     setStreaming(false);
-    setNote("从本地文稿库打开。可以导出，也可以转入创作继续改。");
+    setNote("");
     setOpened(true);
+    setPartial(false);
+    setFlagsOpen(false);
+    completedRef.current = -1;
+    followRef.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openedDoc?.nonce]);
 
@@ -164,33 +224,55 @@ export function InspireMode(props: Props) {
       notify({ text: "先添加一条连接，再开始写", kind: "error" });
       return;
     }
+    const explicitTarget = inferTargetWords(text);
+    const target = explicitTarget ?? DEFAULT_WORDS;
     runToken.current += 1;
     setTopic(text);
     setDraft("");
     setSections([]);
     setFlags([]);
     setSavedPath("");
+    savedPathRef.current = "";
+    onSavedPathChange?.("");
     setQa([]);
     setBatch([]);
+    setBatchAnswers([]);
     setOutlineText("");
+    setAnalysis(null);
     setNote("");
     setOpened(false);
-    setInput("");
+    setPartial(false);
+    setFlagsOpen(false);
+    completedRef.current = -1;
+    followRef.current = true;
     setPhase("analyzing");
     setBusy(true);
+
+    let result: Analysis;
     try {
-      const result = await analyzeTopic(conn.id, text, DEFAULT_WORDS);
-      setAnalysis(result);
-      const questions = await askQuestions(conn.id, text, result, [], 3);
-      setBatch(questions);
-      setBatchAnswers(questions.map(() => ""));
-      setPhase("clarify");
+      result = await analyzeTopic(conn.id, text, target);
     } catch (error) {
-      notify({ text: `没来得及理解：${messageOf(error)}`, kind: "error" });
-      setPhase("idle");
-    } finally {
       setBusy(false);
+      setPhase("idle");
+      notify({ text: `没来得及理解：${messageOf(error)}`, kind: "error" });
+      return;
     }
+
+    const finalAnalysis = explicitTarget ? { ...result, targetWords: explicitTarget } : result;
+    setAnalysis(finalAnalysis);
+    setInput("");
+
+    let questions: Question[] = [];
+    try {
+      const questionCount = target <= 480 ? 1 : target <= 960 ? 2 : 3;
+      questions = await askQuestions(conn.id, text, finalAnalysis, [], questionCount);
+    } catch (error) {
+      notify({ text: `追问没生成，可以直接拟大纲：${messageOf(error)}`, kind: "error" });
+    }
+    setBatch(questions);
+    setBatchAnswers(questions.map(() => ""));
+    setPhase("clarify");
+    setBusy(false);
   };
 
   const collectAnswers = (extra: { q: string; a: string }[] = []) => {
@@ -217,14 +299,15 @@ export function InspireMode(props: Props) {
     }
   };
 
-  const toOutline = async (skipAll = false) => {
+  const toOutline = async () => {
     if (!conn || !analysis || busy) return;
     setBusy(true);
     try {
-      const merged = skipAll ? [...qa, ...batch.map((q) => ({ q: q.q, a: "跳过" }))] : collectAnswers();
+      const merged = collectAnswers();
+      const secs = await makeOutline(conn.id, topic, analysis, merged, analysis.targetWords);
       setQa(merged);
       setBatch([]);
-      const secs = await makeOutline(conn.id, topic, analysis, merged, targetWords);
+      setBatchAnswers([]);
       setSections(secs.map((s) => ({ ...s, text: "" })));
       setOutlineText(sectionsToText(secs));
       setPhase("outline");
@@ -235,16 +318,20 @@ export function InspireMode(props: Props) {
     }
   };
 
-  const runDraft = async (secs: SectionState[], from = 0) => {
+  const runDraft = async (secs: SectionState[], from = 0, fresh = from === 0) => {
     if (!conn) return;
     const token = ++runToken.current;
     setPhase("drafting");
     setPaused(false);
     setStreaming(true);
+    setPartial(false);
     setFlags([]);
+    setFlagsOpen(false);
     setNote("");
-    let acc = from === 0 ? `# ${title}\n\n` : draft;
-    if (from === 0) setDraft(acc);
+    followRef.current = true;
+    if (fresh) completedRef.current = -1;
+    let acc = fresh ? `# ${title}\n\n` : draft;
+    if (fresh) setDraft(acc);
 
     for (let i = from; i < secs.length; i += 1) {
       if (token !== runToken.current) return;
@@ -265,6 +352,7 @@ export function InspireMode(props: Props) {
             cancelRef.current = cancel;
           },
           onDelta: (piece) => {
+            if (token !== runToken.current) return;
             acc += piece;
             setDraft(acc);
             setSections((prev) => {
@@ -285,6 +373,7 @@ export function InspireMode(props: Props) {
       }
       cancelRef.current = null;
       if (token !== runToken.current) return;
+      completedRef.current = i;
       if (!acc.endsWith("\n\n")) acc += "\n\n";
       setDraft(acc);
       void saveTemp(workspace, title, acc).catch(() => undefined);
@@ -293,15 +382,30 @@ export function InspireMode(props: Props) {
     setStreaming(false);
     setActiveIndex(-1);
     if (token !== runToken.current) return;
-    await finish(acc);
+    await finish(acc, false);
   };
 
-  const finish = async (finalDraft: string) => {
+  const finish = async (finalDraft: string, stopped = false) => {
+    const el = scroller.current;
+    const nearBottom = el ? el.scrollHeight - el.scrollTop - el.clientHeight < 120 : true;
+    setPartial(stopped);
+    setStreaming(false);
+    setPaused(false);
+    followRef.current = false;
     setPhase("done");
+    setFlagsOpen(false);
     setNote("");
+    if (nearBottom) {
+      window.setTimeout(() => scrollToTurn(draftTurnRef.current, 22), 80);
+    }
     try {
-      const path = await saveDoc(workspace, title, finalDraft);
+      const existing = savedPathRef.current;
+      const path = existing
+        ? await saveText(existing, finalDraft)
+        : await saveDoc(workspace, title, finalDraft);
+      savedPathRef.current = path;
       setSavedPath(path);
+      onSavedPathChange?.(path);
       onDocsChanged();
     } catch (error) {
       notify({ text: `保存失败：${messageOf(error)}`, kind: "error" });
@@ -325,6 +429,7 @@ export function InspireMode(props: Props) {
   };
 
   const pause = () => {
+    runToken.current += 1;
     cancelRef.current?.();
     cancelRef.current = null;
     setStreaming(false);
@@ -333,8 +438,13 @@ export function InspireMode(props: Props) {
   };
 
   const resume = () => {
-    if (activeIndex < 0) return;
-    void runDraft(sections, activeIndex);
+    const next = completedRef.current + 1;
+    followRef.current = true;
+    if (next >= sections.length) {
+      void finish(draft, false);
+      return;
+    }
+    void runDraft(sections, Math.max(0, next), false);
   };
 
   const stopAll = () => {
@@ -342,9 +452,16 @@ export function InspireMode(props: Props) {
     cancelRef.current?.();
     cancelRef.current = null;
     setStreaming(false);
-    setActiveIndex(-1);
-    if (draft.trim()) void finish(draft);
-    else setPhase("idle");
+    setPaused(false);
+    const body = draft.replace(/^#\s.*$/m, "").trim();
+    if (body) {
+      void finish(draft, true);
+    } else {
+      setActiveIndex(-1);
+      setPhase("outline");
+      setPaused(false);
+      setNote("还没写出正文，回到大纲。");
+    }
   };
 
   const exportDoc = async () => {
@@ -358,10 +475,15 @@ export function InspireMode(props: Props) {
   };
 
   const currentSection = activeIndex >= 0 ? sections[activeIndex] : null;
+  const headLabel = opened ? "文稿" : partial ? "已停下" : streaming ? "正在写" : paused ? "已暂停" : "成稿";
+  const countLabel = opened || partial || phase === "done" ? `${words} 字` : `${words}/${targetWords} 字`;
+  const fileName = (savedPath.split(/[\\/]/).pop() || savedPath)
+    .replace(/^\d{4}-\d{2}-\d{2}\s+/, "")
+    .replace(/\.md$/i, "");
 
   return (
     <main className="jf-main jf-main-chat">
-      <div className="jf-chat" ref={scroller}>
+      <div className="jf-chat" ref={scroller} onScroll={keepFollowing}>
         {phase === "idle" ? (
           <div className="jf-hero">
             <div className="jf-hero-art" aria-hidden="true">
@@ -391,7 +513,9 @@ export function InspireMode(props: Props) {
                 autoFocus
               />
               <div className="jf-hero-foot">
-                <span className="jf-kbd">Ctrl + Enter · 默认 {DEFAULT_WORDS} 字</span>
+                <span className="jf-kbd">
+                  Ctrl + Enter · {hintedWords ? `约 ${hintedWords} 字` : `长文默认 ${DEFAULT_WORDS} 字`}
+                </span>
                 <button className="jf-primary" type="button" onClick={() => void start()} disabled={!input.trim() || busy}>
                   开始写
                 </button>
@@ -410,9 +534,11 @@ export function InspireMode(props: Props) {
           </div>
         ) : (
           <div className="jf-thread">
-            <div className="jf-turn jf-turn-user">
-              <div className="jf-bubble jf-bubble-user">{topic}</div>
-            </div>
+            {!opened ? (
+              <div className="jf-turn jf-turn-user">
+                <div className="jf-bubble jf-bubble-user">{topic}</div>
+              </div>
+            ) : null}
 
             {analysis ? (
               <div className="jf-turn">
@@ -429,11 +555,11 @@ export function InspireMode(props: Props) {
                   </div>
                 </div>
               </div>
-            ) : (
+            ) : opened ? null : (
               <div className="jf-turn">
                 <div className="jf-avatar">笺</div>
                 <div className="jf-bubble jf-bubble-quiet">
-                  {opened ? "从本地文稿库打开。要改正文，翻到文末点「转入创作」。" : "先读一遍题目，想清楚再问。"}
+                  先读一遍题目，想清楚再问。
                 </div>
               </div>
             )}
@@ -453,15 +579,18 @@ export function InspireMode(props: Props) {
             ) : null}
 
             {phase === "clarify" ? (
-              <div className="jf-turn">
+              <div className="jf-turn" ref={askTurnRef}>
                 <div className="jf-avatar">笺</div>
                 <div className="jf-bubble jf-bubble-wide">
                   <div className="jf-ask-head">
                     <span>还有几件事想确认</span>
                     <span className="jf-muted">
-                      {qa.length + batch.length}/{MAX_QUESTIONS}
+                      {batch.length > 0 ? `还剩 ${batch.length} 个问题 · 都可以跳过` : "没有更多问题"}
                     </span>
                   </div>
+                  {batch.length === 0 ? (
+                    <p className="jf-ask-empty">没有额外要问的了，直接拟大纲，或者再问几个。</p>
+                  ) : null}
                   {batch.map((question, index) => (
                     <div className="jf-qcard" key={question.q}>
                       <div className="jf-qcard-q">{question.q}</div>
@@ -489,7 +618,7 @@ export function InspireMode(props: Props) {
                       <textarea
                         className="jf-qcard-input"
                         rows={2}
-                        placeholder="可以写两句，也可以直接跳过"
+                        placeholder="补充一句（可跳过）"
                         value={batchAnswers[index] ?? ""}
                         onChange={(event) =>
                           setBatchAnswers((prev) => {
@@ -510,11 +639,12 @@ export function InspireMode(props: Props) {
                     >
                       再问几个
                     </button>
-                    <button className="jf-ghost" type="button" onClick={() => void toOutline(true)} disabled={busy}>
-                      跳过，直接写
-                    </button>
-                    <button className="jf-primary" type="button" onClick={() => void toOutline(false)} disabled={busy}>
-                      {busy ? "整理中…" : "说完了，拟大纲"}
+                    <button className="jf-primary" type="button" onClick={() => void toOutline()} disabled={busy}>
+                      {busy
+                        ? "整理中…"
+                        : batch.length > 0 && !batchAnswers.some((answer) => answer.trim())
+                          ? "跳过，拟大纲"
+                          : "拟大纲"}
                     </button>
                   </div>
                 </div>
@@ -522,7 +652,7 @@ export function InspireMode(props: Props) {
             ) : null}
 
             {phase === "outline" ? (
-              <div className="jf-turn">
+              <div className="jf-turn" ref={outlineTurnRef}>
                 <div className="jf-avatar">笺</div>
                 <div className="jf-bubble jf-bubble-wide">
                   <div className="jf-ask-head">
@@ -535,11 +665,11 @@ export function InspireMode(props: Props) {
                     className="jf-outline"
                     value={outlineText}
                     onChange={(event) => setOutlineText(event.target.value)}
-                    rows={8}
+                    rows={Math.min(9, Math.max(3, textToSections(outlineText).length + 1))}
                     spellCheck={false}
                   />
                   <div className="jf-actions">
-                    <button className="jf-ghost" type="button" onClick={() => void toOutline(false)} disabled={busy}>
+                    <button className="jf-ghost" type="button" onClick={() => void toOutline()} disabled={busy}>
                       重拟一份
                     </button>
                     <button className="jf-primary" type="button" onClick={startDraft}>
@@ -551,44 +681,33 @@ export function InspireMode(props: Props) {
             ) : null}
 
             {phase === "drafting" || draft ? (
-              <div className="jf-turn">
+              <div className="jf-turn" ref={draftTurnRef}>
                 <div className="jf-avatar">笺</div>
                 <div className="jf-bubble jf-bubble-draft">
-                  <div className="jf-draft-head">
-                    <span>{streaming ? "正在写" : paused ? "已暂停" : "成稿"}</span>
-                    <span className="jf-muted">
-                      {words}/{targetWords} 字
-                      {currentSection ? ` · 第 ${activeIndex + 1}/${sections.length} 节` : ""}
-                    </span>
-                  </div>
-                  {streaming || paused ? (
-                    <div className="jf-bar">
-                      <span style={{ width: `${Math.min(100, (words / targetWords) * 100)}%` }} />
+                  {streaming || paused ? null : (
+                    <div className="jf-draft-head">
+                      <span>{headLabel}</span>
+                      <div className="jf-draft-head-meta">
+                        <span className="jf-muted">
+                          {countLabel}
+                          {currentSection ? ` · 第 ${activeIndex + 1}/${sections.length} 节` : ""}
+                        </span>
+                      </div>
                     </div>
-                  ) : null}
+                  )}
                   <div className="jf-draft">
                     <MarkdownLite text={draft} highlight={highlight} />
                     {streaming ? <span className="jf-caret" /> : null}
                   </div>
 
-                  {streaming || paused ? (
+                  {streaming || paused ? null : (
                     <div className="jf-actions">
-                      {streaming ? (
-                        <button className="jf-ghost" type="button" onClick={pause}>
-                          暂停
-                        </button>
-                      ) : (
-                        <button className="jf-primary" type="button" onClick={resume} disabled={activeIndex < 0}>
+                      {partial && activeIndex >= 0 ? (
+                        <button className="jf-primary" type="button" onClick={resume}>
                           继续写
                         </button>
-                      )}
-                      <button className="jf-ghost" type="button" onClick={stopAll}>
-                        停止，保留已写
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="jf-actions">
-                      <button className="jf-primary" type="button" onClick={() => void exportDoc()}>
+                      ) : null}
+                      <button className={partial ? "jf-ghost" : "jf-primary"} type="button" onClick={() => void exportDoc()}>
                         <GlyphExport size={16} />
                         导出文件
                       </button>
@@ -605,23 +724,36 @@ export function InspireMode(props: Props) {
 
                   {note ? <div className="jf-flow-note">{note}</div> : null}
                   {savedPath && phase === "done" ? (
-                    <div className="jf-flow-note">{opened ? "来源：" : "已存："}{savedPath}</div>
+                    <div className="jf-flow-note" title={savedPath}>
+                      {opened ? "来自文稿库 · " : "已存到文稿库 · "}
+                      {fileName}
+                    </div>
                   ) : null}
 
                   {phase === "done" && flags.length > 0 ? (
                     <div className="jf-flag-box">
-                      <div className="jf-card-tag">待核实 {flags.length}</div>
-                      {flags.map((flag, index) => (
-                        <button
-                          key={`${flag.quote}-${index}`}
-                          type="button"
-                          className={highlight === flag.quote ? "jf-flag jf-flag-on" : "jf-flag"}
-                          onClick={() => setHighlight(flag.quote)}
-                        >
-                          <span>{flag.quote}</span>
-                          <em>{flag.reason}</em>
-                        </button>
-                      ))}
+                      <button
+                        className="jf-flag-summary"
+                        type="button"
+                        aria-expanded={flagsOpen}
+                        onClick={() => setFlagsOpen((value) => !value)}
+                      >
+                        <span>可核对 {flags.length} 处事实</span>
+                        <span className="jf-muted">{flagsOpen ? "收起" : "查看"}</span>
+                      </button>
+                      {flagsOpen
+                        ? flags.map((flag, index) => (
+                            <button
+                              key={`${flag.quote}-${index}`}
+                              type="button"
+                              className={highlight === flag.quote ? "jf-flag jf-flag-on" : "jf-flag"}
+                              onClick={() => setHighlight(flag.quote)}
+                            >
+                              <span>{flag.quote}</span>
+                              <em>{flag.reason}</em>
+                            </button>
+                          ))
+                        : null}
                     </div>
                   ) : null}
                 </div>
@@ -639,6 +771,35 @@ export function InspireMode(props: Props) {
           </div>
         )}
       </div>
+      {phase === "drafting" && (streaming || paused) ? (
+        <div className="jf-runbar" role="status">
+          <div className="jf-runbar-copy">
+            <span className={streaming ? "jf-runbar-dot jf-runbar-dot-live" : "jf-runbar-dot"} />
+            <strong>{streaming ? "正在写" : "已暂停"}</strong>
+            <span className="jf-muted">
+              {countLabel}
+              {currentSection ? ` · 第 ${activeIndex + 1}/${sections.length} 节` : ""}
+            </span>
+          </div>
+          <div className="jf-runbar-track" aria-hidden="true">
+            <span style={{ width: `${Math.min(100, (words / Math.max(1, targetWords)) * 100)}%` }} />
+          </div>
+          <div className="jf-runbar-actions">
+            {streaming ? (
+              <button className="jf-ghost" type="button" onClick={pause}>
+                暂停
+              </button>
+            ) : (
+              <button className="jf-primary" type="button" onClick={resume} disabled={activeIndex < 0}>
+                继续写
+              </button>
+            )}
+            <button className="jf-ghost" type="button" onClick={stopAll}>
+              停止，保留已写
+            </button>
+          </div>
+        </div>
+      ) : null}
     </main>
   );
 }

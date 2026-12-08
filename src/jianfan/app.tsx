@@ -21,7 +21,7 @@ import {
   type TestStep,
 } from "./api";
 import { InspireMode, type OpenedDoc } from "./inspire-mode";
-import { selectionMessages, toPlainText, type EditAction } from "./inspire";
+import { countWords, selectionMessages, toPlainText, type EditAction } from "./inspire";
 import {
   GlyphClose,
   GlyphFolder,
@@ -57,8 +57,21 @@ export function App() {
   const [docs, setDocs] = useState<DocEntry[]>([]);
   const [workspace, setWorkspace] = useState<string | null>(null);
   const [openedDoc, setOpenedDoc] = useState<OpenedDoc | null>(null);
+  const [inspirePath, setInspirePath] = useState("");
   const [newSession, setNewSession] = useState(0);
   const [studioDoc, setStudioDoc] = useState<StudioDoc | null>(null);
+  const [writing, setWriting] = useState(false);
+  const [softGuard, setSoftGuard] = useState(false);
+  const [pendingAction, setPendingAction] = useState<{ message: string; run: () => void } | null>(null);
+
+  useEffect(() => {
+    if (!pendingAction) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPendingAction(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pendingAction]);
 
   useEffect(() => {
     void loadStore().then(setStore).catch(() => undefined);
@@ -99,36 +112,55 @@ export function App() {
     refreshDocs();
   }, [refreshDocs]);
 
-  const chooseWorkspace = async () => {
-    try {
-      const dir = await pickFolder();
-      if (!dir) return;
-      setWorkspace(dir);
-      setOpenedDoc(null);
-      setNewSession((value) => value + 1);
-      setToast({ text: `工作区已切到 ${dir}`, kind: "ok" });
-    } catch (error) {
-      setToast({ text: `选不了文件夹：${String(error)}`, kind: "error" });
+  const guarded = (message: string, run: () => void) => {
+    if (mode === "inspire" && softGuard) {
+      setPendingAction({ message, run });
+      return;
     }
+    run();
   };
 
-  const openDoc = async (doc: DocEntry) => {
-    try {
-      const text = await readDoc(doc.path);
-      if (mode === "studio") {
-        setStudioDoc({ title: doc.name, text, nonce: Date.now(), path: doc.path });
-      } else {
-        setOpenedDoc({ path: doc.path, text, nonce: Date.now() });
-      }
-    } catch (error) {
-      setToast({ text: `打不开：${String(error)}`, kind: "error" });
-    }
+  const chooseWorkspace = () => {
+    guarded("工作区切换后，当前的问答与大纲不会保留。", () => {
+      void (async () => {
+        try {
+          const dir = await pickFolder();
+          if (!dir) return;
+          setWorkspace(dir);
+          setOpenedDoc(null);
+          setNewSession((value) => value + 1);
+          setToast({ text: `工作区已切到 ${dir}`, kind: "ok" });
+        } catch (error) {
+          setToast({ text: `选不了文件夹：${String(error)}`, kind: "error" });
+        }
+      })();
+    });
+  };
+
+  const openDoc = (doc: DocEntry) => {
+    if (mode === "studio" ? studioDoc?.path === doc.path : openedDoc?.path === doc.path) return;
+    guarded("打开文稿后，当前的问答与大纲不会保留。", () => {
+      void (async () => {
+        try {
+          const text = await readDoc(doc.path);
+          if (mode === "studio") {
+            setStudioDoc({ title: doc.name, text, nonce: Date.now(), path: doc.path });
+          } else {
+            setOpenedDoc({ path: doc.path, text, nonce: Date.now() });
+          }
+        } catch (error) {
+          setToast({ text: `打不开：${String(error)}`, kind: "error" });
+        }
+      })();
+    });
   };
 
   const newDoc = () => {
-    setNewSession((value) => value + 1);
-    setOpenedDoc(null);
-    setMode("inspire");
+    guarded("新建会丢掉当前的问答与大纲。", () => {
+      setNewSession((value) => value + 1);
+      setOpenedDoc(null);
+      setMode("inspire");
+    });
   };
 
   const dateOf = (seconds: number) =>
@@ -173,18 +205,39 @@ export function App() {
         </div>
       </header>
 
-      <div className={`jf-body jf-body-${mode}`}>
+      <div className={`jf-body jf-body-${mode}${mode === "studio" && !studioDoc ? " jf-body-studio-empty" : ""}`}>
         <aside className="jf-side">
           <div className="jf-side-head">
             <span>{mode === "inspire" ? "文稿" : "文件"}</span>
             <div className="jf-side-actions">
-              <button className="jf-icon-btn" type="button" title="新建" onClick={newDoc}>
+              <button
+                className="jf-icon-btn"
+                type="button"
+                title={
+                  mode === "inspire" && writing
+                    ? "正在写作，先停止再新建"
+                    : mode === "inspire" && softGuard
+                      ? "当前问答或大纲还没落定，新建会先确认"
+                      : "新建"
+                }
+                disabled={mode === "inspire" && writing}
+                onClick={newDoc}
+              >
                 <GlyphPlus size={16} />
               </button>
               <button
                 className="jf-icon-btn"
                 type="button"
-                title={workspace ? `工作区：${workspace}` : "选择工作区"}
+                title={
+                  mode === "inspire" && writing
+                    ? "正在写作，先停止再切换工作区"
+                    : mode === "inspire" && softGuard
+                      ? "当前问答或大纲还没落定，切换工作区会先确认"
+                      : workspace
+                        ? `工作区：${workspace}`
+                        : "选择工作区"
+                }
+                disabled={mode === "inspire" && writing}
                 onClick={() => void chooseWorkspace()}
               >
                 <GlyphFolder size={16} />
@@ -199,14 +252,25 @@ export function App() {
             ) : (
               docs.map((doc) => {
                 const activeRow =
-                  mode === "studio" ? studioDoc?.title === doc.name : openedDoc?.path === doc.path;
+                  mode === "studio"
+                    ? studioDoc?.path
+                      ? studioDoc.path === doc.path
+                      : studioDoc?.title === doc.name
+                    : inspirePath === doc.path;
                 return (
                   <button
                     key={doc.path}
                     type="button"
                     className={activeRow ? "jf-side-item jf-side-item-active" : "jf-side-item"}
+                    disabled={mode === "inspire" && writing}
                     onClick={() => void openDoc(doc)}
-                    title={doc.path}
+                    title={
+                      mode === "inspire" && writing
+                        ? "正在写作，先停止再切换文稿"
+                        : mode === "inspire" && softGuard
+                          ? "当前问答或大纲还没落定，切换前会确认"
+                          : doc.path
+                    }
                   >
                     <span className="jf-side-item-title">{doc.name}</span>
                     <span className="jf-side-item-meta">
@@ -222,7 +286,7 @@ export function App() {
           </div>
         </aside>
 
-        {mode === "inspire" ? (
+        <div className={`jf-inspire-shell${mode === "inspire" ? "" : " jf-mode-hidden"}`}>
           <InspireMode
             conn={active}
             workspace={workspace}
@@ -231,6 +295,10 @@ export function App() {
             newSession={newSession}
             onNeedConnection={() => setSettingsOpen(true)}
             onDocsChanged={refreshDocs}
+            onSavedPathChange={(path) => {
+              setInspirePath(path);
+              if (!path) setOpenedDoc(null);
+            }}
             onTransfer={(markdown, title) => {
               const plain = toPlainText(markdown);
               const lines = plain.split(/\r?\n/);
@@ -243,52 +311,81 @@ export function App() {
               });
               setMode("studio");
             }}
+            onWritingChange={setWriting}
+            onDraftGuardChange={setSoftGuard}
             notify={setToast}
           />
-        ) : (
-          <>
-            <main className="jf-main">
+        </div>
+
+        <main className={`jf-main${mode === "studio" ? "" : " jf-mode-hidden"}`}>
               <div className="jf-pane" key="studio">
                 <StudioPane
                   doc={studioDoc}
                   conn={active}
                   onNeedConnection={() => setSettingsOpen(true)}
-                  onSaved={(savedPath) => {
-                    setStudioDoc((current) =>
-                      current ? { ...current, path: savedPath, fresh: false } : current,
-                    );
+                  onSaved={(savedPath, nonce) => {
+                    setStudioDoc((current) => {
+                      if (!current || current.nonce !== nonce) return current;
+                      const savedName =
+                        savedPath.split(/[\\/]/).pop()?.replace(/\.txt$/, "") || current.title;
+                      return { ...current, title: savedName, path: savedPath, fresh: false };
+                    });
                     refreshDocs();
                   }}
                   onGoInspire={() => setMode("inspire")}
                 />
               </div>
-            </main>
-            <aside className="jf-right">
-              <div className="jf-panel">
-                <div className="jf-panel-head">
-                  <span>AI 改写</span>
+        </main>
+        {mode === "studio" && studioDoc ? (
+              <aside className="jf-right">
+                <div className="jf-panel">
+                  <div className="jf-panel-head">
+                    <span>AI 改写</span>
+                  </div>
+                  <div className="jf-panel-note">
+                    <p className="jf-panel-kicker">改写方式</p>
+                    <p>选中正文里的一段，浮层会给出扩写、缩写、润色、重写，或者按你的要求改。</p>
+                    <p className="jf-muted">替换后可以撤销一次，回到动手前。</p>
+                  </div>
+                  <div className="jf-panel-art" aria-hidden="true">
+                    <span className="jf-panel-rule" />
+                    <span>选中一段 · 保留你的语气</span>
+                  </div>
                 </div>
-                <div className="jf-panel-note">
-                  <p className="jf-panel-kicker">改写方式</p>
-                  <p>打开一篇稿子，选中正文里的一段，浮层里就能：</p>
-                  <ul>
-                    <li>扩写</li>
-                    <li>缩写</li>
-                    <li>润色</li>
-                    <li>重写</li>
-                    <li>自定义要求</li>
-                  </ul>
-                  <p className="jf-muted">替换后可以撤销一次，回到动手前。</p>
-                </div>
-                <div className="jf-panel-art" aria-hidden="true">
-                  <span className="jf-panel-rule" />
-                  <span>选中一段 · 保留你的语气</span>
-                </div>
-              </div>
-            </aside>
-          </>
-        )}
+              </aside>
+        ) : null}
       </div>
+
+      {pendingAction ? (
+        <div
+          className="jf-confirm-mask"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setPendingAction(null);
+          }}
+        >
+          <div className="jf-confirm-card" role="dialog" aria-modal="true" aria-label="确认离开">
+            <span className="jf-confirm-kicker">问答还没落定</span>
+            <p className="jf-confirm-title">要离开这段问答吗？</p>
+            <p className="jf-confirm-text">{pendingAction.message}</p>
+            <div className="jf-confirm-actions">
+              <button className="jf-ghost" type="button" onClick={() => setPendingAction(null)}>
+                留在这里
+              </button>
+              <button
+                className="jf-primary"
+                type="button"
+                onClick={() => {
+                  const action = pendingAction;
+                  setPendingAction(null);
+                  action.run();
+                }}
+              >
+                放弃并继续
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {settingsOpen ? (
         <SettingsDialog
@@ -320,7 +417,7 @@ function StudioPane({
   doc: StudioDoc | null;
   conn: Connection | null;
   onNeedConnection: () => void;
-  onSaved: (path: string) => void;
+  onSaved: (path: string, nonce: number) => void;
   onGoInspire: () => void;
 }) {
   const [text, setText] = useState("");
@@ -347,10 +444,14 @@ function StudioPane({
   const [undo, setUndo] = useState<{ text: string; start: number; end: number; label: string } | null>(
     null,
   );
+  const versionRef = useRef(0);
+  const docNonceRef = useRef(0);
 
   useEffect(() => {
     if (!doc) return;
+    docNonceRef.current = doc.nonce;
     seq.current += 1;
+    versionRef.current += 1;
     setText(doc.text);
     latest.current = doc.text;
     fileRef.current = doc.path ?? "";
@@ -365,26 +466,32 @@ function StudioPane({
 
   const save = useCallback(async () => {
     if (!doc) return;
+    const nonce = doc.nonce;
+    const version = versionRef.current;
+    const snapshotPath = fileRef.current;
+    const snapshotText = latest.current;
     setStatus("saving");
     try {
       const dir = await creativeDir();
       const safe = doc.title.replace(/[\\/:*?"<>|]/g, "_").slice(0, 40) || "未命名";
-      const target = fileRef.current || `${dir}\\${safe}.txt`;
-      const saved = fileRef.current
-        ? await saveText(target, latest.current)
-        : await saveNewText(target, latest.current);
-      fileRef.current = saved;
-      setPath(saved);
-      setStatus("saved");
-      onSaved(saved);
+      const target = snapshotPath || `${dir}\\${safe}.txt`;
+      const saved = snapshotPath
+        ? await saveText(target, snapshotText)
+        : await saveNewText(target, snapshotText);
+      if (docNonceRef.current === nonce) {
+        fileRef.current = saved;
+        setPath(saved);
+        setStatus(versionRef.current === version ? "saved" : "dirty");
+      }
+      onSaved(saved, nonce);
     } catch {
-      setStatus("error");
+      if (docNonceRef.current === nonce) setStatus("error");
     }
   }, [doc, onSaved]);
 
   useEffect(() => {
     if (!doc || status !== "dirty") return;
-    const timer = setTimeout(() => void save(), 1800);
+    const timer = setTimeout(() => void save(), doc.fresh ? 0 : 1800);
     return () => clearTimeout(timer);
   }, [text, status, doc, save]);
 
@@ -401,9 +508,21 @@ function StudioPane({
     }
     const rect = box.getBoundingClientRect();
     const px = event && typeof event.clientX === "number" ? event.clientX : 0;
-    const py = event && typeof event.clientY === "number" ? event.clientY : 0;
+    const style = window.getComputedStyle(area);
+    const lineHeight = Number.parseFloat(style.lineHeight) || 32;
+    const fontSize = Number.parseFloat(style.fontSize) || 17;
+    const padTop = Number.parseFloat(style.paddingTop) || 0;
+    const padX =
+      (Number.parseFloat(style.paddingLeft) || 0) + (Number.parseFloat(style.paddingRight) || 0);
+    const perLine = Math.max(8, Math.floor((area.clientWidth - padX) / fontSize));
+    const before = area.value.slice(0, start);
+    const lineCount = before
+      .split("\n")
+      .reduce((sum, part) => sum + Math.max(1, Math.ceil(part.length / perLine)), 0);
+    const areaRect = area.getBoundingClientRect();
+    const caretTop = areaRect.top + padTop + lineCount * lineHeight - area.scrollTop;
     const x = Math.max(12, Math.min(px > 0 ? px - rect.left : rect.width / 2, rect.width - 340));
-    const y = Math.max(12, Math.min(py > 0 ? py - rect.top + 12 : 74, rect.height - 300));
+    const y = Math.max(12, Math.min(caretTop - rect.top - 50, rect.height - 300));
     setBar({ x, y, start, end, custom: false, customText: "" });
   };
 
@@ -415,9 +534,10 @@ function StudioPane({
     }
     if (bar.end <= bar.start) return;
     const width = boxRef.current?.getBoundingClientRect().width ?? 430;
+    const height = boxRef.current?.getBoundingClientRect().height ?? 600;
     const spot = {
       x: Math.max(8, Math.min(bar.x, width - 446)),
-      y: bar.y,
+      y: Math.max(8, Math.min(bar.y, height - 430)),
       start: bar.start,
       end: bar.end,
     };
@@ -463,6 +583,7 @@ function StudioPane({
     const spot = { start: job.start, end: job.start + job.result.length };
     setUndo({ text: before, start: job.start, end: job.end, label: actionName(job.action) });
     latest.current = next;
+    versionRef.current += 1;
     setText(next);
     setStatus("dirty");
     setJob(null);
@@ -480,6 +601,7 @@ function StudioPane({
     const keep = areaRef.current?.scrollTop ?? viewRef.current;
     const spot = { start: undo.start, end: undo.end };
     latest.current = undo.text;
+    versionRef.current += 1;
     setText(undo.text);
     setStatus("dirty");
     setUndo(null);
@@ -491,6 +613,8 @@ function StudioPane({
       area.scrollTop = keep;
     });
   };
+
+  const footName = path.split(/[\\/]/).pop() || path;
 
   if (!doc) {
     return (
@@ -504,7 +628,7 @@ function StudioPane({
           <button className="jf-primary" type="button" onClick={onGoInspire}>
             去灵感模式写一篇
           </button>
-          <span className="jf-muted">稿子会存到 文档\笺帆\创作</span>
+          <span className="jf-muted">稿子会存到本地「创作」目录</span>
         </div>
       </div>
     );
@@ -515,7 +639,7 @@ function StudioPane({
       <div className="jf-editor-head">
         <div className="jf-editor-title">
           <span>{doc.title}</span>
-          <span className="jf-muted">{text.replace(/\s/g, "").length} 字</span>
+          <span className="jf-muted">{countWords(text.replace(/^#+\s.*$/gm, ""))} 字</span>
         </div>
         <div className="jf-editor-actions">
           <span className="jf-editor-status">
@@ -533,11 +657,15 @@ function StudioPane({
         spellCheck={false}
         onChange={(event) => {
           latest.current = event.target.value;
+          versionRef.current += 1;
           setText(event.target.value);
           setStatus("dirty");
           setUndo(null);
         }}
         onMouseDown={() => setBar(null)}
+        onBlur={() => {
+          if (status === "dirty") void save();
+        }}
         onScroll={(event) => {
           viewRef.current = event.currentTarget.scrollTop;
         }}
@@ -646,7 +774,7 @@ function StudioPane({
       ) : null}
 
       <div className="jf-editor-foot">
-        <span>{path || "会自动保存到 文档\\笺帆\\创作"}</span>
+        <span title={path || undefined}>{path ? `本地文件 · ${footName}` : "会自动保存到本地文稿库"}</span>
         <span>{conn ? "选中文字可改写" : "未连接模型"} · Ctrl + S</span>
       </div>
     </div>
@@ -668,13 +796,14 @@ function SettingsDialog(props: {
   notify: (toast: { text: string; kind: "ok" | "error" }) => void;
 }) {
   const { store, theme, onThemeChange, onClose, onChanged, notify } = props;
-  const [tab, setTab] = useState<"connections" | "appearance" | "style" | "layout" | "about">("connections");
+  const [tab, setTab] = useState<"connections" | "appearance" | "about">("connections");
   const [selected, setSelected] = useState<string | null>(store.activeId || store.connections[0]?.id || null);
   const [form, setForm] = useState<ConnectionInput>(() => blank());
   const [keyFilled, setKeyFilled] = useState(false);
   const [steps, setSteps] = useState<TestStep[] | null>(null);
   const [models, setModels] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   function blank(): ConnectionInput {
     return { name: "", protocol: "openai", baseUrl: "", model: "", proxy: "", apiKey: "" };
@@ -685,6 +814,7 @@ function SettingsDialog(props: {
     setForm({ ...conn, apiKey: "" });
     setSteps(null);
     setModels([]);
+    setConfirmDelete(false);
     void hasKey(conn.id).then(setKeyFilled);
   };
 
@@ -694,6 +824,20 @@ function SettingsDialog(props: {
     else setSelected(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      if (confirmDelete) {
+        setConfirmDelete(false);
+        return;
+      }
+      onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [confirmDelete, onClose]);
 
   const save = async () => {
     if (!form.name.trim() || !form.baseUrl.trim() || !form.model.trim()) {
@@ -707,6 +851,7 @@ function SettingsDialog(props: {
       const saved = next.connections.find((c) => c.name === form.name && c.baseUrl === form.baseUrl);
       if (saved) setSelected(saved.id);
       setKeyFilled(Boolean(form.apiKey) || keyFilled);
+      setConfirmDelete(false);
       notify({ text: "已保存", kind: "ok" });
     } catch (error) {
       notify({ text: String(error), kind: "error" });
@@ -716,12 +861,20 @@ function SettingsDialog(props: {
   };
 
   const remove = async () => {
-    if (!selected) return;
-    const next = await deleteConnection(selected);
-    onChanged(next);
-    setForm(blank());
-    setSelected(null);
-    notify({ text: "已删除", kind: "ok" });
+    if (!selected || busy) return;
+    setBusy(true);
+    try {
+      const next = await deleteConnection(selected);
+      onChanged(next);
+      setForm(blank());
+      setSelected(null);
+      setConfirmDelete(false);
+      notify({ text: "已删除", kind: "ok" });
+    } catch (error) {
+      notify({ text: String(error), kind: "error" });
+    } finally {
+      setBusy(false);
+    }
   };
 
   const test = async () => {
@@ -769,8 +922,6 @@ function SettingsDialog(props: {
             {[
               ["connections", "连接"],
               ["appearance", "外观"],
-              ["style", "风格库"],
-              ["layout", "排版"],
               ["about", "关于"],
             ].map(([key, label]) => (
               <button
@@ -894,28 +1045,40 @@ function SettingsDialog(props: {
                     </div>
                   ) : null}
 
-                  <div className="jf-form-actions">
-                    <button className="jf-primary" type="button" onClick={save} disabled={busy}>
-                      保存
-                    </button>
-                    <button className="jf-ghost" type="button" onClick={test} disabled={busy || !selected}>
-                      测试连接
-                    </button>
-                    <button
-                      className="jf-ghost"
-                      type="button"
-                      disabled={!selected}
-                      onClick={() => selected && void setActive(selected).then(async () => {
-                        onChanged(await loadStore());
-                        notify({ text: "已设为当前连接", kind: "ok" });
-                      })}
-                    >
-                      设为当前
-                    </button>
-                    <button className="jf-danger" type="button" onClick={remove} disabled={!selected}>
-                      删除
-                    </button>
-                  </div>
+                  {confirmDelete ? (
+                    <div className="jf-form-actions jf-form-actions-confirm">
+                      <span className="jf-delete-warning">删除这条连接？保存的 API Key 也会一起删掉，不能恢复。</span>
+                      <button className="jf-ghost" type="button" onClick={() => setConfirmDelete(false)}>
+                        取消
+                      </button>
+                      <button className="jf-danger jf-danger-solid" type="button" onClick={() => void remove()} disabled={busy}>
+                        确认删除
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="jf-form-actions">
+                      <button className="jf-primary" type="button" onClick={save} disabled={busy}>
+                        保存
+                      </button>
+                      <button className="jf-ghost" type="button" onClick={test} disabled={busy || !selected}>
+                        测试连接
+                      </button>
+                      <button
+                        className="jf-ghost"
+                        type="button"
+                        disabled={!selected}
+                        onClick={() => selected && void setActive(selected).then(async () => {
+                          onChanged(await loadStore());
+                          notify({ text: "已设为当前连接", kind: "ok" });
+                        })}
+                      >
+                        设为当前
+                      </button>
+                      <button className="jf-danger" type="button" onClick={() => setConfirmDelete(true)} disabled={!selected}>
+                        删除
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             ) : null}
@@ -951,22 +1114,12 @@ function SettingsDialog(props: {
               </div>
             ) : null}
 
-            {tab === "style" ? (
-              <div className="jf-placeholder">
-                <p>风格库</p>
-                <span>手写几条风格描述，生成时自动带进提示词。M1 开放。</span>
-              </div>
-            ) : null}
-            {tab === "layout" ? (
-              <div className="jf-placeholder">
-                <p>排版</p>
-                <span>首行缩进、段间距、中文标点。M3 开放。</span>
-              </div>
-            ) : null}
             {tab === "about" ? (
-              <div className="jf-placeholder">
-                <p>笺帆 / Verse Wind</p>
-                <span>本地 AI 写作工具 · M0 骨架 · 基于 Textus（MIT）与 Writing Agent 的方法。</span>
+              <div className="jf-about">
+                <p className="jf-about-name">笺帆 / Verse Wind</p>
+                <span>本地 AI 写作工具。文字只留在你的电脑里，不经过云端。</span>
+                <span className="jf-about-fine">基于 Textus（MIT）与 Writing Agent 的方法。</span>
+                <span className="jf-about-fine">灵感里 Ctrl + Enter 起稿；创作里 Ctrl + S 保存。</span>
               </div>
             ) : null}
           </div>

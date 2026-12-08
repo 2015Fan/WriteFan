@@ -911,7 +911,14 @@ fn resolve_dir(app: &AppHandle, dir: Option<String>) -> Result<PathBuf, String> 
 }
 
 fn count_words(text: &str) -> u64 {
-    text.chars().filter(|c| !c.is_whitespace()).count() as u64
+    text.lines()
+        .enumerate()
+        .filter(|(index, line)| !(*index == 0 && line.trim_start().starts_with("# ")))
+        .map(|(_, line)| {
+            let visible = line.trim_start().trim_start_matches('#').trim_start();
+            visible.chars().filter(|c| !c.is_whitespace()).count() as u64
+        })
+        .sum()
 }
 
 fn safe_name(title: &str) -> String {
