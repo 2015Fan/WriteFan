@@ -1380,7 +1380,13 @@ const StudioPane = forwardRef<StudioHandle, StudioPaneProps>(function StudioPane
         </div>
       </div>
       <div className="jf-editor-body">
-        <div className="jf-editor-art" aria-hidden="true" />
+        <div className="jf-editor-art" aria-hidden="true">
+          <span className="jf-editor-art-caption jf-editor-art-caption-star">VINCENT · 1889</span>
+          <span className="jf-editor-art-caption jf-editor-art-caption-ink">
+            <span className="jf-editor-art-seal">诗</span>
+            <span className="jf-editor-art-vertical">李白行吟</span>
+          </span>
+        </div>
         <textarea
         ref={areaRef}
         className="jf-editor-area"
@@ -1863,7 +1869,7 @@ function SettingsDialog(props: {
                 <div className="jf-theme-grid">
                   {([
                     ["night", "夜航", "深蓝夜色 · 安静写字", "低亮、克制，适合晚上。"],
-                    ["star", "星夜", "《星空》与 1889 自画像", "灵感页铺开星空，创作页留一张自画像。"],
+                    ["star", "星夜", "星空旋涡 · 金色题签", "灵感页右侧铺开星空，创作页留一幅写意肖像。"],
                     ["ink", "水墨", "宣纸 · 墨迹 · 李白", "宣纸底色，墨迹淡淡，适合古文言与慢写。"],
                   ] as const).map(([key, name, short, desc]) => (
                     <button

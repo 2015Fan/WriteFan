@@ -3075,7 +3075,7 @@ html[data-jf-theme="star"] .jf-editor-area {
   border-color: rgba(226, 194, 118, 0.16);
   background:
     linear-gradient(180deg, rgba(6, 12, 23, 0.74) 0%, rgba(6, 12, 23, 0.82) 58%, rgba(6, 12, 23, 0.9) 100%),
-    url("./assets/theme-vangogh.jpg") 84% 8% / auto 112% no-repeat,
+    url("./assets/theme-star-studio.jpg") 84% 8% / auto 112% no-repeat,
     #07101d;
   color: #e9dfca;
   caret-color: #e7c06a;
@@ -3119,7 +3119,7 @@ html[data-jf-theme="ink"] .jf-editor-area {
   border-color: rgba(88, 72, 51, 0.18);
   background:
     linear-gradient(180deg, rgba(255, 252, 245, 0.9) 0%, rgba(255, 252, 245, 0.94) 58%, rgba(255, 252, 245, 0.97) 100%),
-    url("./assets/theme-libai.jpg") 86% 6% / auto 108% no-repeat,
+    url("./assets/theme-ink-hero.jpg") 86% 6% / auto 108% no-repeat,
     #fffdf7;
   color: #2b2822;
   caret-color: #a85536;
@@ -3157,7 +3157,7 @@ html[data-jf-theme="ink"] .jf-editor-foot {
   border-color: rgba(226, 194, 118, 0.22);
   background:
     linear-gradient(180deg, rgba(5, 10, 20, 0.34), rgba(5, 10, 20, 0.72)),
-    url("./assets/theme-starry.jpg") 56% 44% / cover no-repeat;
+    url("./assets/theme-star-hero.jpg") 56% 44% / cover no-repeat;
 }
 
 .jf-theme-preview-star::before {
@@ -3187,7 +3187,7 @@ html[data-jf-theme="ink"] .jf-editor-foot {
   border-color: rgba(88, 72, 51, 0.16);
   background:
     linear-gradient(90deg, rgba(252, 246, 235, 0.9), rgba(252, 246, 235, 0.28)),
-    url("./assets/theme-libai.jpg") 92% 12% / auto 150% no-repeat,
+    url("./assets/theme-ink-hero.jpg") 92% 12% / auto 150% no-repeat,
     #fbf4e7;
 }
 
@@ -3526,7 +3526,7 @@ html[data-jf-theme="ink"] .jf-style-dialog {
 .jf-theme-preview-star {
   background:
     linear-gradient(180deg, rgba(5, 10, 20, 0.12), rgba(5, 10, 20, 0.42)),
-    url("./assets/theme-starry.jpg") 56% 44% / cover no-repeat;
+    url("./assets/theme-star-hero.jpg") 56% 44% / cover no-repeat;
 }
 
 /* 设置里的恢复默认别被挤成两行。 */
