@@ -2837,3 +2837,86 @@ html[data-jf-theme] .jf-chat-send:disabled {
     overflow-x: clip;
   }
 }
+
+/* ------------------------------------------- 改写对话：可拖拽的宽度占比 */
+
+@media (min-width: 1181px) {
+  html[data-jf-theme] .jf-app .jf-body-studio:not(.jf-body-studio-empty) {
+    grid-template-columns: 236px minmax(0, 1fr) var(--jf-chat-width, 320px);
+  }
+}
+
+html[data-jf-theme] .jf-chat-aside {
+  position: relative;
+}
+
+html[data-jf-theme] .jf-chat-resizer {
+  position: absolute;
+  z-index: 6;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 9px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+
+html[data-jf-theme] .jf-chat-resizer::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  background: color-mix(in srgb, var(--rf-blue) 26%, transparent);
+  transition:
+    width 160ms ease,
+    background 160ms ease,
+    box-shadow 160ms ease;
+}
+
+html[data-jf-theme] .jf-chat-resizer::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 2px;
+  width: 3px;
+  height: 28px;
+  border-radius: 999px;
+  background: repeating-linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--rf-muted) 58%, transparent) 0 3px,
+    transparent 3px 7px
+  );
+  transform: translateY(-50%);
+  opacity: 0.62;
+  transition:
+    opacity 160ms ease,
+    background 160ms ease;
+}
+
+html[data-jf-theme] .jf-chat-resizer:hover::before,
+html[data-jf-theme] .jf-chat-resizer:focus-visible::before,
+html[data-jf-theme] .jf-chat-resizer-on::before {
+  width: 2px;
+  background: color-mix(in srgb, var(--rf-blue) 66%, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--rf-blue) 34%, transparent);
+}
+
+html[data-jf-theme] .jf-chat-resizer:hover::after,
+html[data-jf-theme] .jf-chat-resizer:focus-visible::after,
+html[data-jf-theme] .jf-chat-resizer-on::after {
+  opacity: 0.9;
+}
+
+body.jf-col-resizing,
+body.jf-col-resizing * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
+html[data-jf-theme] .jf-app .jf-body-studio .jf-chat-aside {
+  width: auto;
+  min-width: 0;
+}

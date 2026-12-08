@@ -1,4 +1,15 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import {
   complete,
   creativeDir,
@@ -38,6 +49,20 @@ type Toast = { text: string; kind: "ok" | "error" };
 type StudioDoc = { title: string; text: string; nonce: number; path?: string; fresh?: boolean };
 type StudioSelection = { text: string; start: number; end: number };
 type ChatScope = "selection" | "full";
+
+const CHAT_MIN_WIDTH = 280;
+const CHAT_DEFAULT_WIDTH = 320;
+const CHAT_MAX_WIDTH = 520;
+
+/** 右侧对话栏最大宽度：给正文留出至少约 424px 的编辑宽度。 */
+function chatMaxWidth() {
+  const viewport = typeof window === "undefined" ? 1440 : window.innerWidth;
+  return Math.min(CHAT_MAX_WIDTH, Math.max(CHAT_MIN_WIDTH, viewport - 236 - 544));
+}
+
+function clampChatWidth(value: number) {
+  return Math.min(chatMaxWidth(), Math.max(CHAT_MIN_WIDTH, Math.round(value)));
+}
 type StudioRewrite = {
   result: string;
   scope: ChatScope;
@@ -93,9 +118,20 @@ export function App() {
   const [chatTurns, setChatTurns] = useState<StudioChatTurn[]>([]);
   const [chatInput, setChatInput] = useState("");
   const [chatBusy, setChatBusy] = useState(false);
+  const [chatWidth, setChatWidth] = useState(() => {
+    try {
+      const stored = Number(localStorage.getItem("jianfan.chatWidth"));
+      if (Number.isFinite(stored) && stored > 0) return clampChatWidth(stored);
+    } catch {
+      /* 存不了偏好也不影响写作 */
+    }
+    return CHAT_DEFAULT_WIDTH;
+  });
+  const [chatResizing, setChatResizing] = useState(false);
   const studioRef = useRef<StudioHandle>(null);
   const chatInputRef = useRef<HTMLTextAreaElement>(null);
   const chatThreadRef = useRef<HTMLDivElement>(null);
+  const chatResizeRef = useRef<{ pointerId: number; startX: number; startWidth: number } | null>(null);
   const chatSeq = useRef(0);
 
   useEffect(() => {
@@ -119,6 +155,44 @@ export function App() {
       /* 存不了偏好也不影响写作 */
     }
   }, [theme]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("jianfan.chatWidth", String(chatWidth));
+    } catch {
+      /* 存不了偏好也不影响写作 */
+    }
+  }, [chatWidth]);
+
+  useEffect(() => {
+    const onResize = () => {
+      if (window.innerWidth <= 1180) return;
+      setChatWidth((value) => clampChatWidth(value));
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  useEffect(() => {
+    if (!chatResizing) return;
+    const stop = () => {
+      chatResizeRef.current = null;
+      setChatResizing(false);
+      document.body.classList.remove("jf-col-resizing");
+    };
+    window.addEventListener("pointerup", stop);
+    window.addEventListener("pointercancel", stop);
+    window.addEventListener("blur", stop);
+    return () => {
+      window.removeEventListener("pointerup", stop);
+      window.removeEventListener("pointercancel", stop);
+      window.removeEventListener("blur", stop);
+    };
+  }, [chatResizing]);
+
+  useEffect(() => {
+    return () => document.body.classList.remove("jf-col-resizing");
+  }, []);
 
   useEffect(() => {
     chatSeq.current += 1;
@@ -215,6 +289,59 @@ export function App() {
   const focusChat = (prefill?: string) => {
     if (prefill !== undefined) setChatInput(prefill);
     requestAnimationFrame(() => chatInputRef.current?.focus());
+  };
+
+  const beginChatResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const handle = event.currentTarget;
+    handle.focus();
+    handle.setPointerCapture(event.pointerId);
+    chatResizeRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startWidth: chatWidth,
+    };
+    setChatResizing(true);
+    document.body.classList.add("jf-col-resizing");
+  };
+
+  const moveChatResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const current = chatResizeRef.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    setChatWidth(clampChatWidth(current.startWidth + current.startX - event.clientX));
+  };
+
+  const stopChatResize = (event?: ReactPointerEvent<HTMLDivElement>) => {
+    const current = chatResizeRef.current;
+    if (event && current && event.pointerId !== current.pointerId) return;
+    chatResizeRef.current = null;
+    setChatResizing(false);
+    document.body.classList.remove("jf-col-resizing");
+    if (event) {
+      try {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      } catch {
+        /* 指针已经释放 */
+      }
+    }
+  };
+
+  const resizeChatByKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const step = event.shiftKey ? 48 : 24;
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      setChatWidth((value) => clampChatWidth(value + step));
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      setChatWidth((value) => clampChatWidth(value - step));
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      setChatWidth(clampChatWidth(CHAT_DEFAULT_WIDTH));
+    } else if (event.key === "End") {
+      event.preventDefault();
+      setChatWidth(chatMaxWidth());
+    }
   };
 
   const clearStudioSelection = () => {
@@ -361,7 +488,10 @@ export function App() {
         </div>
       </header>
 
-      <div className={`jf-body jf-body-${mode}${mode === "studio" && !studioDoc ? " jf-body-studio-empty" : ""}`}>
+      <div
+        className={`jf-body jf-body-${mode}${mode === "studio" && !studioDoc ? " jf-body-studio-empty" : ""}`}
+        style={{ "--jf-chat-width": `${chatWidth}px` } as CSSProperties}
+      >
         <aside className="jf-side">
           <div className="jf-side-head">
             <span>{mode === "inspire" ? "文稿" : "文件"}</span>
@@ -498,6 +628,24 @@ export function App() {
         </main>
         {mode === "studio" && studioDoc ? (
           <aside className="jf-right jf-chat-aside">
+            <div
+              className={`jf-chat-resizer${chatResizing ? " jf-chat-resizer-on" : ""}`}
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="调整改写对话宽度"
+              aria-valuemin={CHAT_MIN_WIDTH}
+              aria-valuemax={chatMaxWidth()}
+              aria-valuenow={chatWidth}
+              tabIndex={0}
+              title="拖动调整宽度，双击恢复默认"
+              onPointerDown={beginChatResize}
+              onPointerMove={moveChatResize}
+              onPointerUp={stopChatResize}
+              onPointerCancel={stopChatResize}
+              onLostPointerCapture={() => stopChatResize()}
+              onDoubleClick={() => setChatWidth(clampChatWidth(CHAT_DEFAULT_WIDTH))}
+              onKeyDown={resizeChatByKey}
+            />
             <div className="jf-chat">
               <div className="jf-chat-head">
                 <div>
