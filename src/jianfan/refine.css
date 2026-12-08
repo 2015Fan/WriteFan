@@ -2455,7 +2455,7 @@ html[data-jf-theme] .jf-conn-new {
 }
 
 html[data-jf-theme] .jf-conn-new:hover {
-  border-color: color-mix(in srgb, var(--rf-blue) 36%, var(--rf-line));
+  border-color: var(--rf-accent-line);
   color: var(--rf-ink-2);
 }
 
