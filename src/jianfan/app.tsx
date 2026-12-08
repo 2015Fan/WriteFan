@@ -12,6 +12,7 @@ import {
 } from "react";
 import {
   complete,
+  createTextFile,
   creativeDir,
   deleteConnection,
   hasKey,
@@ -19,6 +20,8 @@ import {
   listModels,
   loadStore,
   pickFolder,
+  pickNewTextPath,
+  pickTextFile,
   readDoc,
   saveConnection,
   saveNewText,
@@ -36,15 +39,17 @@ import { countWords, rewriteChatMessages, selectionMessages, toPlainText, type E
 import {
   GlyphClose,
   GlyphFolder,
+  GlyphPalette,
   GlyphPlus,
+  GlyphPen,
   GlyphSliders,
-  GlyphMoon,
-  GlyphSun,
   InkPage,
 } from "./glyphs";
 
 type Mode = "inspire" | "studio";
-type Theme = "warm" | "night";
+type Theme = "night" | "star" | "ink";
+type SettingsTab = "connections" | "appearance" | "about";
+type EditorFont = "serif" | "sans" | "mono";
 type Toast = { text: string; kind: "ok" | "error" };
 type StudioDoc = { title: string; text: string; nonce: number; path?: string; fresh?: boolean };
 type StudioSelection = { text: string; start: number; end: number };
@@ -63,6 +68,47 @@ function chatMaxWidth() {
 function clampChatWidth(value: number) {
   return Math.min(chatMaxWidth(), Math.max(CHAT_MIN_WIDTH, Math.round(value)));
 }
+
+const EDITOR_FONT_STACKS: Record<EditorFont, string> = {
+  serif: 'Georgia, "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif',
+  sans: '"Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif',
+  mono: '"Cascadia Mono", Consolas, "SFMono-Regular", "Microsoft YaHei UI", monospace',
+};
+const EDITOR_FONT_LABELS: Record<EditorFont, string> = {
+  serif: "宋体",
+  sans: "黑体",
+  mono: "等宽",
+};
+const DEFAULT_EDITOR_SIZE = 16;
+const DEFAULT_EDITOR_LEADING = 1.9;
+
+/** 正文排版偏好存 localStorage，不碰文稿；风格库只给提示，不读取正文。 */
+const STYLE_PROMPTS = [
+  {
+    title: "短句留白",
+    text: "写得短一点：多用短句，少用形容词，删掉解释性的句子。",
+  },
+  {
+    title: "口语自然",
+    text: "像说话一样写：少用书面词，句子放松一点，别端着。",
+  },
+  {
+    title: "古典雅致",
+    text: "用一点古文的节奏：句子短，少虚词，意象干净，不要堆辞藻。",
+  },
+  {
+    title: "冷峻克制",
+    text: "语气冷一点：不抒情，不解释，只写动作和事实。",
+  },
+  {
+    title: "感官细写",
+    text: "多写看得见、听得见、摸得到的东西，少写判断和总结。",
+  },
+  {
+    title: "轻一点",
+    text: "别写太满：留白，允许一句话只说一半，让读者自己接。",
+  },
+] as const;
 type StudioRewrite = {
   result: string;
   scope: ChatScope;
@@ -91,7 +137,9 @@ export function App() {
   const [mode, setMode] = useState<Mode>("inspire");
   const [theme, setTheme] = useState<Theme>(() => {
     try {
-      return localStorage.getItem("jianfan.theme") === "warm" ? "warm" : "night";
+      const saved = localStorage.getItem("jianfan.theme");
+      if (saved === "star" || saved === "ink" || saved === "night") return saved;
+      return saved === "warm" ? "ink" : "night";
     } catch {
       return "night";
     }
@@ -103,6 +151,35 @@ export function App() {
     completionTokens: 0,
   });
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>("connections");
+  const [styleLibraryOpen, setStyleLibraryOpen] = useState(false);
+  const [editorFont, setEditorFont] = useState<EditorFont>(() => {
+    try {
+      const saved = localStorage.getItem("jianfan.editorFont");
+      return saved === "sans" || saved === "mono" ? saved : "serif";
+    } catch {
+      return "serif";
+    }
+  });
+  const [editorSize, setEditorSize] = useState(() => {
+    try {
+      const saved = Number(localStorage.getItem("jianfan.editorSize"));
+      if (Number.isFinite(saved) && saved >= 13 && saved <= 24) return Math.round(saved);
+    } catch {
+      /* 存不了偏好也不影响写作 */
+    }
+    return DEFAULT_EDITOR_SIZE;
+  });
+  const [editorLeading, setEditorLeading] = useState(() => {
+    try {
+      const saved = Number(localStorage.getItem("jianfan.editorLeading"));
+      if (Number.isFinite(saved) && saved >= 1.4 && saved <= 2.3) return saved;
+    } catch {
+      /* 存不了偏好也不影响写作 */
+    }
+    return DEFAULT_EDITOR_LEADING;
+  });
+  const [typeHud, setTypeHud] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
   const [docs, setDocs] = useState<DocEntry[]>([]);
   const [workspace, setWorkspace] = useState<string | null>(null);
@@ -133,6 +210,11 @@ export function App() {
   const chatThreadRef = useRef<HTMLDivElement>(null);
   const chatResizeRef = useRef<{ pointerId: number; startX: number; startWidth: number } | null>(null);
   const chatSeq = useRef(0);
+  const editorSizeRef = useRef(editorSize);
+
+  useEffect(() => {
+    editorSizeRef.current = editorSize;
+  }, [editorSize]);
 
   useEffect(() => {
     if (!pendingAction) return;
@@ -163,6 +245,38 @@ export function App() {
       /* 存不了偏好也不影响写作 */
     }
   }, [chatWidth]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("jianfan.editorFont", editorFont);
+      localStorage.setItem("jianfan.editorSize", String(editorSize));
+      localStorage.setItem("jianfan.editorLeading", String(editorLeading));
+    } catch {
+      /* 存不了偏好也不影响写作 */
+    }
+  }, [editorFont, editorSize, editorLeading]);
+
+  useEffect(() => {
+    if (!typeHud) return;
+    const timer = setTimeout(() => setTypeHud(false), 1300);
+    return () => clearTimeout(timer);
+  }, [typeHud, editorSize]);
+
+  useEffect(() => {
+    if (mode !== "studio" || settingsOpen) return;
+    const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey) return;
+      event.preventDefault();
+      const direction = event.deltaY < 0 ? 1 : -1;
+      const next = Math.min(24, Math.max(13, editorSizeRef.current + direction));
+      if (next === editorSizeRef.current) return;
+      editorSizeRef.current = next;
+      setEditorSize(next);
+      setTypeHud(true);
+    };
+    window.addEventListener("wheel", onWheel, { passive: false });
+    return () => window.removeEventListener("wheel", onWheel);
+  }, [mode, settingsOpen]);
 
   useEffect(() => {
     const onResize = () => {
@@ -279,6 +393,10 @@ export function App() {
   };
 
   const newDoc = () => {
+    if (mode === "studio") {
+      void newStudioFile();
+      return;
+    }
     guarded("新建会丢掉当前的问答与大纲。", () => {
       setNewSession((value) => value + 1);
       setOpenedDoc(null);
@@ -286,9 +404,58 @@ export function App() {
     });
   };
 
+  /** 创作模式的新建：先选保存位置，再建一个空的 txt，而不是跳回灵感模式。 */
+  const newStudioFile = async () => {
+    try {
+      const dir = await creativeDir();
+      const now = new Date();
+      const pad = (value: number) => String(value).padStart(2, "0");
+      const defaultName = `未命名文稿 ${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}-${pad(now.getMinutes())}.txt`;
+      const path = await pickNewTextPath(defaultName, dir);
+      if (!path) return;
+      await createTextFile(path);
+      const title = path.split(/[\\/]/).pop() || "未命名文稿.txt";
+      setStudioDoc({ title, text: "", nonce: Date.now(), path, fresh: true });
+      setToast({ text: `新建文稿：${title}`, kind: "ok" });
+      refreshDocs();
+    } catch (error) {
+      const message = String(error);
+      setToast({
+        text: message.includes("exists") || message.includes("已存在") ? "这个文件已经存在，换一个名字再建。" : `新建不了：${message}`,
+        kind: "error",
+      });
+    }
+  };
+
+  /** 创作模式也能直接打开电脑里的 txt / md，不局限在创作目录。 */
+  const openLocalText = async () => {
+    try {
+      const path = await pickTextFile();
+      if (!path) return;
+      const text = await readDoc(path);
+      const title = path.split(/[\\/]/).pop() || "未命名文稿";
+      setStudioDoc({ title, text, nonce: Date.now(), path });
+      setToast({ text: `已打开：${title}`, kind: "ok" });
+    } catch (error) {
+      setToast({ text: `打不开：${String(error)}`, kind: "error" });
+    }
+  };
+
+  const openSettings = (tab: SettingsTab = "connections") => {
+    setSettingsTab(tab);
+    setSettingsOpen(true);
+  };
+
   const focusChat = (prefill?: string) => {
     if (prefill !== undefined) setChatInput(prefill);
     requestAnimationFrame(() => chatInputRef.current?.focus());
+  };
+
+  const pickStylePrompt = (text: string) => {
+    setStyleLibraryOpen(false);
+    setChatInput(text);
+    setToast({ text: "风格提示已放进改写框，可以接着改。", kind: "ok" });
+    requestAnimationFrame(() => focusChat(text));
   };
 
   const beginChatResize = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -352,7 +519,7 @@ export function App() {
   const sendStudioChat = async () => {
     if (!studioDoc) return;
     if (!active) {
-      setSettingsOpen(true);
+      openSettings("connections");
       return;
     }
     const instruction = chatInput.trim();
@@ -454,7 +621,17 @@ export function App() {
   const studioWords = countWords(studioText);
 
   return (
-    <div className="jf-app">
+    <div
+      className="jf-app"
+      style={
+        {
+          "--jf-chat-width": `${chatWidth}px`,
+          "--jf-editor-size": `${editorSize}px`,
+          "--jf-editor-leading": String(editorLeading),
+          "--jf-editor-font": EDITOR_FONT_STACKS[editorFont],
+        } as CSSProperties
+      }
+    >
       <header className="jf-top">
         <div className="jf-brand">
           <span className="jf-brand-seal" aria-hidden="true">
@@ -468,21 +645,21 @@ export function App() {
           <button
             className="jf-status"
             type="button"
-            onClick={() => setSettingsOpen(true)}
+            onClick={() => openSettings("connections")}
             title={active ? `${active.name} · ${active.model}` : "未配置连接"}
           >
             <span className={`jf-dot ${active ? "jf-dot-on" : ""}`} />
             <span className="jf-status-text">{active ? active.model : "未连接"}</span>
           </button>
           <button
-            className="jf-icon-btn jf-theme-toggle"
+            className="jf-icon-btn jf-theme-entry"
             type="button"
-            onClick={() => setTheme(theme === "warm" ? "night" : "warm")}
-            title={theme === "warm" ? "晨光纸页 · 切换夜航" : "夜航 · 切换暖色"}
+            onClick={() => openSettings("appearance")}
+            title="主题与正文排版"
           >
-            {theme === "warm" ? <GlyphSun size={17} /> : <GlyphMoon size={17} />}
+            <GlyphPalette size={17} />
           </button>
-          <button className="jf-icon-btn" type="button" onClick={() => setSettingsOpen(true)} title="设置">
+          <button className="jf-icon-btn" type="button" onClick={() => openSettings("connections")} title="设置">
             <GlyphSliders size={20} />
           </button>
         </div>
@@ -490,7 +667,6 @@ export function App() {
 
       <div
         className={`jf-body jf-body-${mode}${mode === "studio" && !studioDoc ? " jf-body-studio-empty" : ""}`}
-        style={{ "--jf-chat-width": `${chatWidth}px` } as CSSProperties}
       >
         <aside className="jf-side">
           <div className="jf-side-head">
@@ -504,7 +680,7 @@ export function App() {
                     ? "正在写作，先停止再新建"
                     : mode === "inspire" && softGuard
                       ? "当前问答或大纲还没落定，新建会先确认"
-                      : "新建"
+                      : "新建文稿（先选保存位置）"
                 }
                 disabled={mode === "inspire" && writing}
                 onClick={newDoc}
@@ -515,16 +691,24 @@ export function App() {
                 className="jf-icon-btn"
                 type="button"
                 title={
-                  mode === "inspire" && writing
-                    ? "正在写作，先停止再切换工作区"
-                    : mode === "inspire" && softGuard
-                      ? "当前问答或大纲还没落定，切换工作区会先确认"
-                      : workspace
-                        ? `工作区：${workspace}`
-                        : "选择工作区"
+                  mode === "studio"
+                    ? "打开电脑里的 txt / md"
+                    : mode === "inspire" && writing
+                      ? "正在写作，先停止再切换工作区"
+                      : mode === "inspire" && softGuard
+                        ? "当前问答或大纲还没落定，切换工作区会先确认"
+                        : workspace
+                          ? `工作区：${workspace}`
+                          : "选择工作区"
                 }
                 disabled={mode === "inspire" && writing}
-                onClick={() => void chooseWorkspace()}
+                onClick={() => {
+                  if (mode === "studio") {
+                    void openLocalText();
+                  } else {
+                    void chooseWorkspace();
+                  }
+                }}
               >
                 <GlyphFolder size={16} />
               </button>
@@ -533,7 +717,7 @@ export function App() {
           <div className="jf-side-list">
             {docs.length === 0 ? (
               <p className="jf-side-empty">
-                {mode === "studio" ? "还没有稿子。从灵感模式「转入创作」过来的会出现在这里。" : "写下第一篇，文稿会出现在这里。"}
+                {mode === "studio" ? "还没有稿子。点 + 新建，或文件夹图标打开电脑里的 txt。" : "写下第一篇，文稿会出现在这里。"}
               </p>
             ) : (
               docs.map((doc) => {
@@ -579,7 +763,7 @@ export function App() {
             styleText=""
             openedDoc={openedDoc}
             newSession={newSession}
-            onNeedConnection={() => setSettingsOpen(true)}
+            onNeedConnection={() => openSettings("connections")}
             onDocsChanged={refreshDocs}
             onSavedPathChange={(path) => {
               setInspirePath(path);
@@ -609,10 +793,11 @@ export function App() {
                   ref={studioRef}
                   doc={studioDoc}
                   conn={active}
-                  onNeedConnection={() => setSettingsOpen(true)}
+                  onNeedConnection={() => openSettings("connections")}
                   onSelectionChange={setStudioSelection}
                   onTextChange={setStudioText}
                   onOpenChat={() => focusChat()}
+                  onOpenStyles={() => setStyleLibraryOpen(true)}
                   onSaved={(savedPath, nonce) => {
                     setStudioDoc((current) => {
                       if (!current || current.nonce !== nonce) return current;
@@ -824,6 +1009,13 @@ export function App() {
         <SettingsDialog
           store={store}
           theme={theme}
+          initialTab={settingsTab}
+          editorFont={editorFont}
+          editorSize={editorSize}
+          editorLeading={editorLeading}
+          onEditorFontChange={setEditorFont}
+          onEditorSizeChange={setEditorSize}
+          onEditorLeadingChange={setEditorLeading}
           onThemeChange={setTheme}
           onClose={() => setSettingsOpen(false)}
           onChanged={(next) => {
@@ -831,6 +1023,16 @@ export function App() {
           }}
           notify={setToast}
         />
+      ) : null}
+
+      {styleLibraryOpen ? (
+        <StyleLibraryDialog onPick={pickStylePrompt} onClose={() => setStyleLibraryOpen(false)} />
+      ) : null}
+
+      {mode === "studio" && typeHud ? (
+        <div className="jf-type-hud" aria-live="polite">
+          正文 {editorSize}px · 行距 {editorLeading.toFixed(1)}
+        </div>
       ) : null}
 
       {toast ? <div className={`jf-toast jf-toast-${toast.kind}`}>{toast.text}</div> : null}
@@ -848,6 +1050,7 @@ type StudioPaneProps = {
   onSelectionChange: (selection: StudioSelection | null) => void;
   onTextChange: (text: string) => void;
   onOpenChat: () => void;
+  onOpenStyles: () => void;
   onGoInspire: () => void;
 };
 
@@ -860,6 +1063,7 @@ const StudioPane = forwardRef<StudioHandle, StudioPaneProps>(function StudioPane
     onSelectionChange,
     onTextChange,
     onOpenChat,
+    onOpenStyles,
     onGoInspire,
   },
   ref,
@@ -1166,12 +1370,18 @@ const StudioPane = forwardRef<StudioHandle, StudioPaneProps>(function StudioPane
           <span className="jf-editor-status">
             {status === "saved" ? "已保存" : status === "saving" ? "保存中…" : status === "error" ? "保存失败" : "未保存"}
           </span>
+          <button className="jf-ghost jf-styles-btn" type="button" onClick={onOpenStyles} title="风格提示库">
+            <GlyphPen size={13} />
+            风格库
+          </button>
           <button className="jf-ghost" type="button" onClick={() => void save()}>
             保存
           </button>
         </div>
       </div>
-      <textarea
+      <div className="jf-editor-body">
+        <div className="jf-editor-art" aria-hidden="true" />
+        <textarea
         ref={areaRef}
         className="jf-editor-area"
         value={text}
@@ -1214,6 +1424,7 @@ const StudioPane = forwardRef<StudioHandle, StudioPaneProps>(function StudioPane
           }
         }}
       />
+      </div>
 
       {bar ? (
         <div
@@ -1331,13 +1542,34 @@ function actionName(action: EditAction): string {
 function SettingsDialog(props: {
   store: StoreView;
   theme: Theme;
+  initialTab: SettingsTab;
+  editorFont: EditorFont;
+  editorSize: number;
+  editorLeading: number;
+  onEditorFontChange: (font: EditorFont) => void;
+  onEditorSizeChange: (size: number) => void;
+  onEditorLeadingChange: (leading: number) => void;
   onThemeChange: (theme: Theme) => void;
   onClose: () => void;
   onChanged: (store: StoreView) => void;
   notify: (toast: { text: string; kind: "ok" | "error" }) => void;
 }) {
-  const { store, theme, onThemeChange, onClose, onChanged, notify } = props;
-  const [tab, setTab] = useState<"connections" | "appearance" | "about">("connections");
+  const {
+    store,
+    theme,
+    initialTab,
+    editorFont,
+    editorSize,
+    editorLeading,
+    onEditorFontChange,
+    onEditorSizeChange,
+    onEditorLeadingChange,
+    onThemeChange,
+    onClose,
+    onChanged,
+    notify,
+  } = props;
+  const [tab, setTab] = useState<SettingsTab>(initialTab);
   const [selected, setSelected] = useState<string | null>(store.activeId || store.connections[0]?.id || null);
   const [form, setForm] = useState<ConnectionInput>(() => blank());
   const [keyFilled, setKeyFilled] = useState(false);
@@ -1462,7 +1694,7 @@ function SettingsDialog(props: {
           <nav className="jf-settings-nav">
             {[
               ["connections", "连接"],
-              ["appearance", "外观"],
+              ["appearance", "主题"],
               ["about", "关于"],
             ].map(([key, label]) => (
               <button
@@ -1626,17 +1858,19 @@ function SettingsDialog(props: {
 
             {tab === "appearance" ? (
               <div className="jf-theme-picker">
-                <p className="jf-theme-title">写作时的光线</p>
-                <p className="jf-theme-sub">暖色模式偏纸页与晨光；夜航模式适合暗环境。切换只影响界面，不会改动文稿。</p>
+                <p className="jf-theme-title">主题</p>
+                <p className="jf-theme-sub">三套主题，切换只影响界面，不会改动文稿。</p>
                 <div className="jf-theme-grid">
                   {([
-                    ["warm", "晨光纸页", "暖白纸面 · 底部浅蓝", "适合白天和长时间写作，字迹更柔和。"],
-                    ["night", "夜航", "深冷底色 · 蓝青微光", "适合低亮环境，保留一点橙色暖光。"],
+                    ["night", "夜航", "深蓝夜色 · 安静写字", "低亮、克制，适合晚上。"],
+                    ["star", "星夜", "《星空》与 1889 自画像", "灵感页铺开星空，创作页留一张自画像。"],
+                    ["ink", "水墨", "宣纸 · 墨迹 · 李白", "宣纸底色，墨迹淡淡，适合古文言与慢写。"],
                   ] as const).map(([key, name, short, desc]) => (
                     <button
                       key={key}
                       type="button"
                       className={theme === key ? "jf-theme-card jf-theme-card-on" : "jf-theme-card"}
+                      aria-pressed={theme === key}
                       onClick={() => onThemeChange(key)}
                     >
                       <span className={`jf-theme-preview jf-theme-preview-${key}`}>
@@ -1651,7 +1885,67 @@ function SettingsDialog(props: {
                     </button>
                   ))}
                 </div>
-                <p className="jf-theme-hint">也可以点顶栏右上角的太阳 / 月亮随时切换。</p>
+
+                <div className="jf-type-panel">
+                  <div className="jf-type-head">
+                    <p className="jf-theme-title">正文排版</p>
+                    <span>只改创作区，不动文稿</span>
+                  </div>
+                  <div className="jf-type-row">
+                    <span className="jf-type-label">字体</span>
+                    <div className="jf-type-seg" role="group" aria-label="正文字体">
+                      {(["serif", "sans", "mono"] as const).map((font) => (
+                        <button
+                          key={font}
+                          type="button"
+                          className={editorFont === font ? "jf-type-seg-btn jf-type-seg-btn-on" : "jf-type-seg-btn"}
+                          aria-pressed={editorFont === font}
+                          onClick={() => onEditorFontChange(font)}
+                        >
+                          {EDITOR_FONT_LABELS[font]}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <label className="jf-type-row jf-type-row-range">
+                    <span className="jf-type-label">字号</span>
+                    <input
+                      type="range"
+                      min={13}
+                      max={24}
+                      step={1}
+                      value={editorSize}
+                      onChange={(event) => onEditorSizeChange(Number(event.target.value))}
+                    />
+                    <span className="jf-type-value">{editorSize}px</span>
+                  </label>
+                  <label className="jf-type-row jf-type-row-range">
+                    <span className="jf-type-label">行距</span>
+                    <input
+                      type="range"
+                      min={1.5}
+                      max={2.3}
+                      step={0.05}
+                      value={editorLeading}
+                      onChange={(event) => onEditorLeadingChange(Number(event.target.value))}
+                    />
+                    <span className="jf-type-value">{editorLeading.toFixed(1)}</span>
+                  </label>
+                  <div className="jf-type-foot">
+                    <span>默认 16px / 1.9。创作区里按 Ctrl + 滚轮，可以快速调大调小。</span>
+                    <button
+                      className="jf-text-btn"
+                      type="button"
+                      onClick={() => {
+                        onEditorFontChange("serif");
+                        onEditorSizeChange(DEFAULT_EDITOR_SIZE);
+                        onEditorLeadingChange(DEFAULT_EDITOR_LEADING);
+                      }}
+                    >
+                      恢复默认
+                    </button>
+                  </div>
+                </div>
               </div>
             ) : null}
 
@@ -1671,6 +1965,46 @@ function SettingsDialog(props: {
 }
 
 /* ------------------------------------------------------------------ 小件 */
+
+function StyleLibraryDialog(props: { onPick: (text: string) => void; onClose: () => void }) {
+  const { onPick, onClose } = props;
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <div className="jf-modal-mask jf-style-mask" onMouseDown={onClose}>
+      <div className="jf-style-dialog" role="dialog" aria-label="风格库" onMouseDown={(event) => event.stopPropagation()}>
+        <div className="jf-style-head">
+          <div>
+            <p className="jf-style-kicker">STYLE LIBRARY</p>
+            <h2>风格库</h2>
+            <p>不分析你的文章。挑一条，放进改写框，再改成自己的说法。</p>
+          </div>
+          <button className="jf-icon-btn" type="button" onClick={onClose} title="关闭">
+            <GlyphClose size={17} />
+          </button>
+        </div>
+        <div className="jf-style-grid">
+          {STYLE_PROMPTS.map((item, index) => (
+            <button key={item.title} className="jf-style-card" type="button" onClick={() => onPick(item.text)}>
+              <span className="jf-style-index">{String(index + 1).padStart(2, "0")}</span>
+              <span className="jf-style-name">{item.title}</span>
+              <span className="jf-style-text">{item.text}</span>
+              <span className="jf-style-put">放进改写框 →</span>
+            </button>
+          ))}
+        </div>
+        <p className="jf-style-foot">只给提示，不替你决定风格；也不会自动发送。</p>
+      </div>
+    </div>
+  );
+}
 
 function ModeSwitch({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) => void }) {
   return (

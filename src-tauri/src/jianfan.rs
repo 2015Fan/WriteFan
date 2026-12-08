@@ -1183,6 +1183,39 @@ pub async fn jf_pick_folder(window: tauri::WebviewWindow) -> Option<String> {
     .flatten()
 }
 
+/// 创作模式里打开一篇本地文本（txt / md）。
+#[tauri::command]
+pub async fn jf_pick_text_file(window: tauri::WebviewWindow) -> Option<String> {
+    crate::dialogs::pick_file(
+        window,
+        vec![(
+            "文本文件".to_string(),
+            vec!["txt".to_string(), "md".to_string(), "markdown".to_string()],
+        )],
+    )
+    .await
+}
+
+/// 创作模式里新建文稿时，先让作者选一个保存位置。
+#[tauri::command]
+pub async fn jf_pick_new_text_path(
+    window: tauri::WebviewWindow,
+    name: String,
+    dir: Option<String>,
+) -> Option<String> {
+    let name = match name.trim() {
+        "" => "未命名文稿.txt".to_string(),
+        name => name.to_string(),
+    };
+    crate::dialogs::save_file(
+        window,
+        name,
+        dir,
+        ("文本文件".to_string(), "txt".to_string()),
+    )
+    .await
+}
+
 /// 创作模式的工作目录：文档\笺帆\创作。
 #[tauri::command]
 pub fn jf_creative_dir(app: AppHandle) -> Result<String, String> {

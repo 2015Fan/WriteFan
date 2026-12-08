@@ -4,7 +4,7 @@
    衬线标题、纸面质感、细线分隔、克制的墨蓝与一点暖橙。
    ================================================================== */
 
-html[data-jf-theme="warm"] {
+html[data-jf-theme="ink"] {
   --rf-bg-top: #fbf6ea;
   --rf-bg-mid: #f8f5ee;
   --rf-bg-bottom: #e7f1fa;
@@ -56,6 +56,59 @@ html[data-jf-theme="night"] {
   --rf-sans: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --rf-grain-blend: screen;
   --rf-grain-opacity: 0.05;
+}
+
+html[data-jf-theme="star"] {
+  color-scheme: dark;
+  --rf-bg-top: #050a15;
+  --rf-bg-mid: #07101f;
+  --rf-bg-bottom: #040710;
+  --rf-paper: #0b1629;
+  --rf-paper-2: #101e34;
+  --rf-ink: #ede3cd;
+  --rf-ink-2: #b3c0d1;
+  --rf-muted: #78899f;
+  --rf-line: rgba(226, 194, 118, 0.2);
+  --rf-line-soft: rgba(226, 194, 118, 0.09);
+  --rf-blue: #7fb4e8;
+  --rf-blue-deep: #2d5f9d;
+  --rf-blue-soft: rgba(127, 180, 232, 0.1);
+  --rf-amber: #e7c06a;
+  --rf-btn-bg: #c9a452;
+  --rf-btn-ink: #171208;
+  --rf-btn-shadow: 0 16px 32px -16px rgba(201, 164, 82, 0.48);
+  --rf-glow-warm: rgba(230, 193, 106, 0.14);
+  --rf-glow-blue: rgba(54, 96, 154, 0.22);
+  --rf-card-shadow: 0 34px 70px -30px rgba(0, 0, 0, 0.78), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+  --rf-serif: Georgia, "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  --rf-sans: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --rf-grain-blend: screen;
+  --rf-grain-opacity: 0.045;
+}
+
+html[data-jf-theme="ink"] {
+  --rf-bg-top: #fbf6ea;
+  --rf-bg-mid: #f8f5ee;
+  --rf-bg-bottom: #efe8db;
+  --rf-paper: #fffdf7;
+  --rf-paper-2: #fbf5e8;
+  --rf-ink: #24231f;
+  --rf-ink-2: #5b554b;
+  --rf-muted: #8a8073;
+  --rf-line: rgba(66, 54, 40, 0.16);
+  --rf-line-soft: rgba(66, 54, 40, 0.08);
+  --rf-blue: #315f7a;
+  --rf-blue-deep: #24495e;
+  --rf-blue-soft: rgba(49, 95, 122, 0.07);
+  --rf-amber: #a85536;
+  --rf-btn-bg: #2d3d42;
+  --rf-btn-ink: #fbf6ea;
+  --rf-btn-shadow: 0 14px 26px -16px rgba(45, 61, 66, 0.55);
+  --rf-glow-warm: rgba(214, 178, 126, 0.2);
+  --rf-glow-blue: rgba(159, 185, 185, 0.12);
+  --rf-card-shadow: 0 30px 60px -36px rgba(59, 49, 36, 0.35), 0 2px 8px rgba(59, 49, 36, 0.04);
+  --rf-grain-blend: multiply;
+  --rf-grain-opacity: 0.045;
 }
 
 html[data-jf-theme] {
@@ -498,25 +551,55 @@ html[data-jf-theme] .jf-hero-img {
   height: auto;
   opacity: 0.94;
   user-select: none;
-  -webkit-mask-image:
-    radial-gradient(116% 92% at 100% 92%, #000 30%, rgba(0, 0, 0, 0.62) 66%, transparent 92%),
-    linear-gradient(to bottom, #000 0%, #000 80%, transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    radial-gradient(116% 92% at 100% 92%, #000 30%, rgba(0, 0, 0, 0.62) 66%, transparent 92%),
-    linear-gradient(to bottom, #000 0%, #000 80%, transparent 100%);
-  mask-composite: intersect;
 }
 
-html[data-jf-theme="warm"] .jf-hero-img-night,
-html[data-jf-theme="night"] .jf-hero-img-warm {
+html[data-jf-theme] .jf-hero-img-star,
+html[data-jf-theme] .jf-hero-img-ink {
   display: none;
 }
 
-html[data-jf-theme="night"] .jf-hero-img-night {
-  opacity: 0.8;
-  mix-blend-mode: screen;
-  filter: contrast(1.14) brightness(0.96);
+html[data-jf-theme="star"] .jf-hero-img-star {
+  display: block;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 58% 46%;
+  opacity: 0.9;
+  filter: saturate(0.96) contrast(1.04);
+  transform: scale(1.035);
+  transform-origin: center;
+}
+
+html[data-jf-theme="ink"] .jf-hero-img-ink {
+  display: block;
+  right: 5%;
+  top: 5%;
+  width: auto;
+  height: 90%;
+  object-fit: contain;
+  opacity: 0.92;
+  filter: contrast(1.02);
+  -webkit-mask-image:
+    linear-gradient(to right, transparent 0%, #000 16%, #000 86%, transparent 100%),
+    linear-gradient(to bottom, transparent 0%, #000 8%, #000 86%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to right, transparent 0%, #000 16%, #000 86%, transparent 100%),
+    linear-gradient(to bottom, transparent 0%, #000 8%, #000 86%, transparent 100%);
+  mask-composite: intersect;
+}
+
+html[data-jf-theme="star"] .jf-hero-art::after {
+  background:
+    linear-gradient(90deg, rgba(4, 9, 20, 0.94) 0%, rgba(4, 9, 20, 0.82) 34%, rgba(4, 9, 20, 0.32) 64%, rgba(4, 9, 20, 0.06) 100%),
+    linear-gradient(180deg, rgba(4, 9, 20, 0.24) 0%, transparent 40%, rgba(4, 9, 20, 0.76) 100%);
+}
+
+html[data-jf-theme="ink"] .jf-hero-art::after {
+  background:
+    linear-gradient(90deg, rgba(249, 244, 233, 0.99) 0%, rgba(249, 244, 233, 0.94) 40%, rgba(249, 244, 233, 0.62) 62%, rgba(249, 244, 233, 0.05) 100%),
+    linear-gradient(180deg, rgba(249, 244, 233, 0.3) 0%, transparent 36%, rgba(249, 244, 233, 0.68) 100%);
 }
 
 html[data-jf-theme] .jf-hero-copy {
@@ -524,6 +607,86 @@ html[data-jf-theme] .jf-hero-copy {
   z-index: 2;
   width: min(640px, calc(100% - 96px));
   padding: clamp(64px, 10vh, 112px) 0 78px clamp(48px, 6vw, 88px);
+}
+
+/* 首页只剩一句：灵感模式 / 一句话起稿。 */
+html[data-jf-theme] .jf-hero-copy-min {
+  width: min(590px, calc(100% - 96px));
+  padding: clamp(88px, 16vh, 164px) 0 78px clamp(48px, 6vw, 88px);
+}
+
+html[data-jf-theme] .jf-hero-copy-min .jf-hero-eyebrow {
+  margin-bottom: 15px;
+  color: var(--rf-muted);
+  letter-spacing: 0.22em;
+}
+
+html[data-jf-theme] .jf-hero-title-min {
+  margin: 0 0 32px;
+  color: var(--rf-ink);
+  font-family: var(--rf-serif);
+  font-size: clamp(34px, 3.8vw, 48px);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 0 color-mix(in srgb, var(--rf-paper) 40%, transparent);
+}
+
+html[data-jf-theme] .jf-hero-box-min {
+  width: min(560px, 100%);
+  margin-top: 0;
+  padding: 18px 20px 10px;
+}
+
+html[data-jf-theme] .jf-hero-box-min textarea {
+  min-height: 68px;
+  font-size: 16px;
+  line-height: 1.9;
+}
+
+html[data-jf-theme] .jf-hero-foot-min {
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 0;
+  justify-content: flex-end;
+}
+
+html[data-jf-theme="star"] .jf-hero-copy-min .jf-hero-title-min {
+  color: #f3e9cf;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.42);
+}
+
+html[data-jf-theme="star"] .jf-hero-copy-min .jf-hero-eyebrow {
+  color: rgba(239, 221, 178, 0.7);
+}
+
+html[data-jf-theme="star"] .jf-hero-box-min {
+  border-color: rgba(231, 192, 106, 0.24);
+  background: rgba(7, 14, 28, 0.64);
+  box-shadow:
+    0 24px 60px -32px rgba(0, 0, 0, 0.8),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+html[data-jf-theme="star"] .jf-hero-box-min textarea {
+  color: #eee5d2;
+  caret-color: #e7c06a;
+}
+
+html[data-jf-theme="ink"] .jf-hero-copy-min .jf-hero-title-min {
+  color: #2b2722;
+}
+
+html[data-jf-theme="ink"] .jf-hero-box-min {
+  background: rgba(255, 251, 243, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+html[data-jf-theme="ink"] .jf-hero-img-ink {
+  mix-blend-mode: multiply;
 }
 
 html[data-jf-theme] .jf-hero-eyebrow {
@@ -2919,4 +3082,246 @@ body.jf-col-resizing * {
 html[data-jf-theme] .jf-app .jf-body-studio .jf-chat-aside {
   width: auto;
   min-width: 0;
+}
+
+/* 正文排版：设置里的字体、字号、行距直接作用到创作区。 */
+html[data-jf-theme] .jf-app .jf-editor-area {
+  font-family: var(--jf-editor-font, var(--rf-serif));
+  font-size: var(--jf-editor-size, 16px);
+  line-height: var(--jf-editor-leading, 1.9);
+  letter-spacing: 0.012em;
+}
+
+@media (max-width: 700px) {
+  html[data-jf-theme="ink"] .jf-hero-img-ink {
+    right: -10%;
+    opacity: 0.3;
+  }
+
+  html[data-jf-theme] .jf-hero-copy-min {
+    width: calc(100% - 48px);
+    padding: 84px 0 56px 24px;
+  }
+
+  html[data-jf-theme] .jf-hero-title-min {
+    margin-bottom: 24px;
+    font-size: 34px;
+  }
+}
+
+/* 主题插画单独做一层，压在正文后面，避免整张自画像铺到字上。 */
+html[data-jf-theme] .jf-editor-body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+html[data-jf-theme] .jf-editor-body .jf-editor-area {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-height: 0;
+}
+
+html[data-jf-theme] .jf-editor-art {
+  display: none;
+}
+
+@media (min-width: 761px) {
+  html[data-jf-theme="star"] .jf-app .jf-editor-art {
+    display: block;
+    position: absolute;
+    z-index: 0;
+    top: 30px;
+    bottom: 24px;
+    left: 50%;
+    width: min(760px, calc(100% - 120px));
+    overflow: hidden;
+    transform: translateX(-50%);
+    border: 1px solid rgba(226, 194, 118, 0.16);
+    border-radius: 3px;
+    background: #07101d;
+    box-shadow:
+      0 24px 58px -30px rgba(0, 0, 0, 0.78),
+      inset 0 1px 0 rgba(255, 246, 220, 0.04);
+    pointer-events: none;
+  }
+
+  html[data-jf-theme="star"] .jf-app .jf-editor-art::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(
+      90deg,
+      rgba(6, 12, 23, 0.94) 0%,
+      rgba(6, 12, 23, 0.9) 42%,
+      rgba(6, 12, 23, 0.72) 62%,
+      rgba(6, 12, 23, 0.42) 82%,
+      rgba(6, 12, 23, 0.18) 100%
+    );
+  }
+
+  html[data-jf-theme="star"] .jf-app .jf-editor-art::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: url("./assets/theme-vangogh.jpg") 100% 0 / auto 100% no-repeat;
+    opacity: 0.55;
+    -webkit-mask-image:
+      linear-gradient(to left, #000 0%, #000 38%, rgba(0, 0, 0, 0.5) 62%, transparent 84%),
+      linear-gradient(to bottom, transparent 0%, #000 8%, #000 90%, transparent 100%);
+    -webkit-mask-composite: source-in;
+    mask-image:
+      linear-gradient(to left, #000 0%, #000 38%, rgba(0, 0, 0, 0.5) 62%, transparent 84%),
+      linear-gradient(to bottom, transparent 0%, #000 8%, #000 90%, transparent 100%);
+    mask-composite: intersect;
+  }
+
+  html[data-jf-theme="star"] .jf-app .jf-editor-body .jf-editor-area {
+    padding-right: clamp(98px, 14vw, 162px);
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  html[data-jf-theme="ink"] .jf-app .jf-editor-art {
+    display: block;
+    position: absolute;
+    z-index: 0;
+    top: 30px;
+    bottom: 24px;
+    left: 50%;
+    width: min(760px, calc(100% - 120px));
+    overflow: hidden;
+    transform: translateX(-50%);
+    border: 1px solid rgba(196, 170, 132, 0.26);
+    border-radius: 3px;
+    background: #fffdf7;
+    box-shadow:
+      0 44px 86px -58px rgba(24, 42, 60, 0.6),
+      0 1px 0 rgba(255, 255, 255, 0.5) inset;
+    pointer-events: none;
+  }
+
+  html[data-jf-theme="ink"] .jf-app .jf-editor-art::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(
+      90deg,
+      rgba(255, 252, 245, 0.97) 0%,
+      rgba(255, 252, 245, 0.94) 42%,
+      rgba(255, 252, 245, 0.8) 62%,
+      rgba(255, 252, 245, 0.52) 82%,
+      rgba(255, 252, 245, 0.24) 100%
+    );
+  }
+
+  html[data-jf-theme="ink"] .jf-app .jf-editor-art::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: url("./assets/theme-libai.jpg") 100% 0 / auto 100% no-repeat;
+    opacity: 0.42;
+    -webkit-mask-image:
+      linear-gradient(to left, #000 0%, #000 34%, rgba(0, 0, 0, 0.5) 58%, transparent 82%),
+      linear-gradient(to bottom, transparent 0%, #000 8%, #000 90%, transparent 100%);
+    -webkit-mask-composite: source-in;
+    mask-image:
+      linear-gradient(to left, #000 0%, #000 34%, rgba(0, 0, 0, 0.5) 58%, transparent 82%),
+      linear-gradient(to bottom, transparent 0%, #000 8%, #000 90%, transparent 100%);
+    mask-composite: intersect;
+  }
+
+  html[data-jf-theme="ink"] .jf-app .jf-editor-body .jf-editor-area {
+    padding-right: clamp(94px, 13vw, 150px);
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+  }
+}
+
+@media (max-width: 760px) {
+  html[data-jf-theme] .jf-editor-body {
+    display: block;
+  }
+}
+
+/* 首页收成一块小稿纸，别留下大片空输入区。 */
+html[data-jf-theme] .jf-app .jf-hero-box-min {
+  width: min(560px, 100%);
+  margin-top: 30px;
+  padding: 14px 18px 8px;
+}
+
+html[data-jf-theme] .jf-app .jf-hero-box-min textarea {
+  height: 68px;
+  min-height: 68px;
+  max-height: 68px;
+  padding: 2px 2px;
+  resize: none;
+}
+
+html[data-jf-theme] .jf-app .jf-hero-foot-min {
+  height: 44px;
+  min-height: 0;
+  margin-top: 8px;
+  padding: 8px 0 0;
+}
+
+html[data-jf-theme] .jf-app .jf-body-inspire .jf-chat {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html[data-jf-theme] .jf-app .jf-body-inspire .jf-chat::-webkit-scrollbar {
+  display: none;
+}
+
+/* 水墨主题的创作区也回到暖纸色，别露出冷蓝底。 */
+html[data-jf-theme="ink"] .jf-app .jf-body-studio,
+html[data-jf-theme="ink"] .jf-app .jf-editor {
+  background:
+    radial-gradient(900px 520px at 74% 0%, rgba(64, 104, 122, 0.07), transparent 64%),
+    linear-gradient(180deg, #f8f2e5 0%, #f2e8d5 100%);
+}
+
+html[data-jf-theme="ink"] .jf-app .jf-editor-art::after {
+  opacity: 0.52;
+  filter: contrast(1.06);
+}
+
+html[data-jf-theme="ink"] .jf-app .jf-main,
+html[data-jf-theme="ink"] .jf-app .jf-pane {
+  background: #f6efe1;
+}
+
+html[data-jf-theme="ink"] .jf-hero-img-ink {
+  mix-blend-mode: multiply;
+}
+
+html[data-jf-theme="ink"] .jf-app .jf-editor-art::after {
+  mix-blend-mode: multiply;
+  opacity: 0.58;
+}
+
+html[data-jf-theme="star"] .jf-app .jf-hero-box-min:focus-within {
+  border-color: rgba(216, 181, 99, 0.46);
+  box-shadow:
+    0 30px 70px -38px rgba(0, 0, 0, 0.9),
+    0 0 0 2px rgba(216, 181, 99, 0.1);
+}
+
+html[data-jf-theme="ink"] .jf-app .jf-hero-box-min {
+  background: rgba(255, 251, 241, 0.82);
+}
+
+html[data-jf-theme="ink"] .jf-app .jf-hero-box-min:focus-within {
+  border-color: rgba(157, 107, 63, 0.4);
+  box-shadow:
+    0 34px 76px -52px rgba(50, 42, 30, 0.55),
+    0 0 0 2px rgba(157, 107, 63, 0.08);
 }

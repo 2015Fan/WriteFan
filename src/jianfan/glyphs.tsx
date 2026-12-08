@@ -58,6 +58,18 @@ export function GlyphMoon(props: IconProps) {
   );
 }
 
+/** 主题：四块颜色里空出一块，像调色盘。 */
+export function GlyphPalette(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <rect x="4" y="4" width="6.3" height="6.3" rx="1.3" />
+      <rect x="13.7" y="4" width="6.3" height="6.3" rx="1.3" />
+      <rect x="4" y="13.7" width="6.3" height="6.3" rx="1.3" />
+      <circle cx="16.85" cy="16.85" r="3.15" />
+    </svg>
+  );
+}
+
 export function GlyphClose(props: IconProps) {
   return (
     <svg {...base(props)}>

@@ -19,8 +19,8 @@ import {
   type Section,
 } from "./inspire";
 import { GlyphExport, GlyphPen, GlyphSpark } from "./glyphs";
-import heroWarm from "./assets/hero-warm.png";
-import heroNight from "./assets/hero-night.jpg";
+import heroStar from "./assets/theme-starry.jpg";
+import heroInk from "./assets/theme-libai.jpg";
 
 type Phase = "idle" | "analyzing" | "clarify" | "outline" | "drafting" | "done";
 type Toast = { text: string; kind: "ok" | "error" };
@@ -96,7 +96,6 @@ export function InspireMode(props: Props) {
   );
   const words = countWords(toPlainText(draft.replace(/^#\s.*$/m, "")));
   const targetWords = analysis?.targetWords || DEFAULT_WORDS;
-  const hintedWords = inferTargetWords(input);
 
   const scrollToEnd = useCallback(() => {
     const el = scroller.current;
@@ -500,49 +499,36 @@ export function InspireMode(props: Props) {
         {phase === "idle" ? (
           <div className="jf-hero">
             <div className="jf-hero-art" aria-hidden="true">
-              <img className="jf-hero-img jf-hero-img-warm" src={heroWarm} alt="" draggable={false} />
-              <img className="jf-hero-img jf-hero-img-night" src={heroNight} alt="" draggable={false} />
+              <img className="jf-hero-img jf-hero-img-star" src={heroStar} alt="" draggable={false} />
+              <img className="jf-hero-img jf-hero-img-ink" src={heroInk} alt="" draggable={false} />
             </div>
-            <div className="jf-hero-copy">
-            <div className="jf-hero-eyebrow">
-              <span className="jf-hero-eyebrow-rule" />
-              灵感模式 · 一句话起稿
-            </div>
-            <h1>你想写点什么？</h1>
-            <p className="jf-hero-sub">给一个主题、一句想法，或者半篇没写完的稿子。</p>
-            <div className="jf-hero-box">
-              <textarea
-                ref={inputRef}
-                value={input}
-                onChange={(event) => setInput(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-                    event.preventDefault();
-                    void start();
-                  }
-                }}
-                placeholder="例如：写一篇关于秋天的散文"
-                rows={3}
-                autoFocus
-              />
-              <div className="jf-hero-foot">
-                <span className="jf-kbd">
-                  Ctrl + Enter · {hintedWords ? `约 ${hintedWords} 字` : `长文默认 ${DEFAULT_WORDS} 字`}
-                </span>
-                <button className="jf-primary" type="button" onClick={() => void start()} disabled={!input.trim() || busy}>
-                  开始写
-                </button>
+            <div className="jf-hero-copy jf-hero-copy-min">
+              <div className="jf-hero-eyebrow">
+                <span className="jf-hero-eyebrow-rule" />
+                灵感模式
               </div>
-            </div>
-            <div className="jf-examples">
-              {["写一篇关于秋天的散文", "写一段产品发布会的开场白", "帮我写一封辞职邮件"].map((text, index) => (
-                <button key={text} type="button" className="jf-example" onClick={() => setInput(text)}>
-                  <span className="jf-example-index">0{index + 1}</span>
-                  {text}
-                </button>
-              ))}
-            </div>
-            <p className="jf-hero-note">文稿只留在你的电脑里 · 不经过云端</p>
+              <h1 className="jf-hero-title-min">一句话起稿</h1>
+              <div className="jf-hero-box jf-hero-box-min">
+                <textarea
+                  ref={inputRef}
+                  value={input}
+                  onChange={(event) => setInput(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+                      event.preventDefault();
+                      void start();
+                    }
+                  }}
+                  aria-label="一句话起稿"
+                  rows={2}
+                  autoFocus
+                />
+                <div className="jf-hero-foot jf-hero-foot-min">
+                  <button className="jf-primary" type="button" onClick={() => void start()} disabled={!input.trim() || busy}>
+                    开始写
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         ) : (

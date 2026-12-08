@@ -325,6 +325,24 @@ export async function pickFolder(): Promise<string | null> {
   return invoke<string | null>("jf_pick_folder");
 }
 
+/** 创作模式里选一篇已有的 txt / md。 */
+export async function pickTextFile(): Promise<string | null> {
+  if (!isTauri) return null;
+  return invoke<string | null>("jf_pick_text_file");
+}
+
+/** 新建文稿前选保存位置；只接受 .txt。 */
+export async function pickNewTextPath(name: string, dir: string | null): Promise<string | null> {
+  if (!isTauri) return `${dir ?? ""}\\${name}`;
+  return invoke<string | null>("jf_pick_new_text_path", { name, dir });
+}
+
+/** 只在文件不存在时创建，避免误覆盖旧稿。 */
+export async function createTextFile(path: string): Promise<void> {
+  if (!isTauri) return;
+  await invoke("create_text_file", { path, contents: "" });
+}
+
 /* ------------------------------------------------------------------ 预览用假 JSON */
 
 const MOCK_JSON = `{"title":"秋天傍晚的光","genre":"散文","targetWords":5000,"assumptions":["写的是北方小城的秋天","作者是观察者而不是游客","结尾不抒情"],"summary":"用一天的时间写秋天的到来"}`;
