@@ -1039,6 +1039,20 @@ pub fn jf_save_temp(
     Ok(path.to_string_lossy().to_string())
 }
 
+/// 成稿或已停下的稿子保存成功后，清掉对应的临时稿。
+#[tauri::command]
+pub fn jf_discard_temp(path: String) -> Result<(), String> {
+    let p = PathBuf::from(&path);
+    let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+    if !name.starts_with(".draft-") || !name.ends_with(".md") {
+        return Ok(());
+    }
+    if p.exists() {
+        std::fs::remove_file(&p).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 fn strip_markdown(md: &str) -> String {
     let mut out: Vec<String> = Vec::new();
     for raw in md.lines() {

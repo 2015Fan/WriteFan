@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { exportTxt, saveDoc, saveTemp, saveText, type Connection } from "./api";
+import { discardTemp, exportTxt, saveDoc, saveTemp, saveText, type Connection } from "./api";
 import {
   DEFAULT_WORDS,
   analyzeTopic,
@@ -88,6 +88,7 @@ export function InspireMode(props: Props) {
   const followRef = useRef(true);
   const completedRef = useRef(-1);
   const savedPathRef = useRef("");
+  const tempPathRef = useRef("");
 
   const title = useMemo(
     () => analysis?.title?.trim() || topic.trim().slice(0, 30) || "未命名",
@@ -157,6 +158,7 @@ export function InspireMode(props: Props) {
     setHighlight("");
     setSavedPath("");
     savedPathRef.current = "";
+    tempPathRef.current = "";
     onSavedPathChange?.("");
     setNote("");
     setBusy(false);
@@ -194,6 +196,7 @@ export function InspireMode(props: Props) {
     setFlags([]);
     setSavedPath(openedDoc.path);
     savedPathRef.current = openedDoc.path;
+    tempPathRef.current = "";
     onSavedPathChange?.(openedDoc.path);
     setOutlineText("");
     setAnalysis(null);
@@ -233,6 +236,7 @@ export function InspireMode(props: Props) {
     setFlags([]);
     setSavedPath("");
     savedPathRef.current = "";
+    tempPathRef.current = "";
     onSavedPathChange?.("");
     setQa([]);
     setBatch([]);
@@ -376,7 +380,11 @@ export function InspireMode(props: Props) {
       completedRef.current = i;
       if (!acc.endsWith("\n\n")) acc += "\n\n";
       setDraft(acc);
-      void saveTemp(workspace, title, acc).catch(() => undefined);
+      void saveTemp(workspace, title, acc)
+        .then((path) => {
+          if (path && token === runToken.current) tempPathRef.current = path;
+        })
+        .catch(() => undefined);
     }
 
     setStreaming(false);
@@ -407,6 +415,11 @@ export function InspireMode(props: Props) {
       setSavedPath(path);
       onSavedPathChange?.(path);
       onDocsChanged();
+      const tempPath = tempPathRef.current;
+      if (tempPath) {
+        tempPathRef.current = "";
+        void discardTemp(tempPath).catch(() => undefined);
+      }
     } catch (error) {
       notify({ text: `保存失败：${messageOf(error)}`, kind: "error" });
     }

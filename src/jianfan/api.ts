@@ -304,8 +304,15 @@ export async function saveNewText(path: string, text: string): Promise<string> {
   return invoke<string>("jf_save_new_text", { path, text });
 }
 
-export async function saveTemp(dir: string | null, title: string, markdown: string): Promise<string> {  if (!isTauri) return "";
+export async function saveTemp(dir: string | null, title: string, markdown: string): Promise<string> {
+  if (!isTauri) return "";
   return invoke<string>("jf_save_temp", { dir, title, markdown });
+}
+
+/** 保存成稿后清掉对应的临时稿；只接受 `.draft-*.md`。 */
+export async function discardTemp(path: string): Promise<void> {
+  if (!isTauri || !path) return;
+  await invoke<void>("jf_discard_temp", { path });
 }
 
 export async function exportTxt(dir: string | null, title: string, markdown: string): Promise<string> {
