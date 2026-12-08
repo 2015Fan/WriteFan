@@ -372,6 +372,39 @@ export function selectionMessages(input: {
   ];
 }
 
+/**
+ * 创作区对话改写：选区就只改选中的段落，没有选区就改全文。
+ * 不预设动作，要求完全由写作者输入。
+ */
+export function rewriteChatMessages(input: {
+  title: string;
+  instruction: string;
+  selected?: string;
+  fullText?: string;
+}): ChatMessage[] {
+  const selected = input.selected?.trim();
+  const scope = selected ? "选中段落" : "全文";
+  const original = selected || input.fullText?.trim() || "";
+  const n = original.replace(/\s/g, "").length;
+  return [
+    {
+      role: "system",
+      content:
+        "你在帮一位作者改稿。只输出改写后的正文本身：不要解释、不要加引号、不要重复原文、不要写 Markdown 标题或代码块。" +
+        "保留原文合理的分段和语气；作者的要求优先。如果原文是全文，必须交出完整的改写稿，不能只给提纲或片段。" +
+        "如果改写范围是选中段落，绝对不能把前后文写进结果，也不能替作者续写；只输出选中段落本身。",
+    },
+    {
+      role: "user",
+      content:
+        `文章标题：${input.title}\n` +
+        `改写范围：${scope}（共 ${n} 字）\n\n` +
+        `原文：\n"""${original}"""\n\n` +
+        `作者的要求：${input.instruction.trim()}`,
+    },
+  ];
+}
+
 export function composeMarkdown(title: string, sections: { title: string; text: string }[]): string {  const body = sections
     .map((s) => (s.text.trim().startsWith("##") ? s.text.trim() : `## ${s.title}\n\n${s.text.trim()}`))
     .join("\n\n");

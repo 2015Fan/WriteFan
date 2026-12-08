@@ -5,9 +5,7 @@ import "./theme.css";
 import "./refine.css";
 
 const savedTheme = localStorage.getItem("jianfan.theme");
-if (savedTheme === "night" || savedTheme === "warm") {
-  document.documentElement.dataset.jfTheme = savedTheme;
-}
+document.documentElement.dataset.jfTheme = savedTheme === "warm" ? "warm" : "night";
 
 const root = document.getElementById("root");
 if (root) ReactDOM.createRoot(root).render(<App />);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import {
   complete,
   creativeDir,
@@ -21,7 +21,7 @@ import {
   type TestStep,
 } from "./api";
 import { InspireMode, type OpenedDoc } from "./inspire-mode";
-import { countWords, selectionMessages, toPlainText, type EditAction } from "./inspire";
+import { countWords, rewriteChatMessages, selectionMessages, toPlainText, type EditAction } from "./inspire";
 import {
   GlyphClose,
   GlyphFolder,
@@ -36,14 +36,39 @@ type Mode = "inspire" | "studio";
 type Theme = "warm" | "night";
 type Toast = { text: string; kind: "ok" | "error" };
 type StudioDoc = { title: string; text: string; nonce: number; path?: string; fresh?: boolean };
+type StudioSelection = { text: string; start: number; end: number };
+type ChatScope = "selection" | "full";
+type StudioRewrite = {
+  result: string;
+  scope: ChatScope;
+  start: number;
+  end: number;
+  original: string;
+};
+type StudioHandle = {
+  getText: () => string;
+  applyRewrite: (input: StudioRewrite) => boolean;
+  clearSelection: () => void;
+};
+type StudioChatTurn = {
+  id: number;
+  instruction: string;
+  scope: ChatScope;
+  excerpt: string;
+  target: { start: number; end: number; original: string };
+  phase: "running" | "ready" | "error";
+  result?: string;
+  error?: string;
+  applied?: boolean;
+};
 
 export function App() {
   const [mode, setMode] = useState<Mode>("inspire");
   const [theme, setTheme] = useState<Theme>(() => {
     try {
-      return localStorage.getItem("jianfan.theme") === "night" ? "night" : "warm";
+      return localStorage.getItem("jianfan.theme") === "warm" ? "warm" : "night";
     } catch {
-      return "warm";
+      return "night";
     }
   });
   const [store, setStore] = useState<StoreView>({
@@ -63,6 +88,15 @@ export function App() {
   const [writing, setWriting] = useState(false);
   const [softGuard, setSoftGuard] = useState(false);
   const [pendingAction, setPendingAction] = useState<{ message: string; run: () => void } | null>(null);
+  const [studioSelection, setStudioSelection] = useState<StudioSelection | null>(null);
+  const [studioText, setStudioText] = useState("");
+  const [chatTurns, setChatTurns] = useState<StudioChatTurn[]>([]);
+  const [chatInput, setChatInput] = useState("");
+  const [chatBusy, setChatBusy] = useState(false);
+  const studioRef = useRef<StudioHandle>(null);
+  const chatInputRef = useRef<HTMLTextAreaElement>(null);
+  const chatThreadRef = useRef<HTMLDivElement>(null);
+  const chatSeq = useRef(0);
 
   useEffect(() => {
     if (!pendingAction) return;
@@ -85,6 +119,21 @@ export function App() {
       /* 存不了偏好也不影响写作 */
     }
   }, [theme]);
+
+  useEffect(() => {
+    chatSeq.current += 1;
+    setStudioSelection(null);
+    setStudioText(studioDoc?.text ?? "");
+    setChatTurns([]);
+    setChatInput("");
+    setChatBusy(false);
+  }, [studioDoc?.nonce]);
+
+  useEffect(() => {
+    const thread = chatThreadRef.current;
+    if (!thread) return;
+    thread.scrollTop = thread.scrollHeight;
+  }, [chatTurns.length, chatBusy]);
 
   useEffect(() => {
     if (!toast) return;
@@ -163,12 +212,119 @@ export function App() {
     });
   };
 
+  const focusChat = (prefill?: string) => {
+    if (prefill !== undefined) setChatInput(prefill);
+    requestAnimationFrame(() => chatInputRef.current?.focus());
+  };
+
+  const clearStudioSelection = () => {
+    setStudioSelection(null);
+    studioRef.current?.clearSelection();
+  };
+
+  const sendStudioChat = async () => {
+    if (!studioDoc) return;
+    if (!active) {
+      setSettingsOpen(true);
+      return;
+    }
+    const instruction = chatInput.trim();
+    if (!instruction) {
+      focusChat();
+      return;
+    }
+    const liveText = studioRef.current?.getText() ?? studioText;
+    if (!liveText.trim()) {
+      setToast({ text: "稿子还是空的，先在编辑区写几句。", kind: "error" });
+      return;
+    }
+    let selection = studioSelection;
+    if (selection && liveText.slice(selection.start, selection.end) !== selection.text) {
+      selection = null;
+      setStudioSelection(null);
+    }
+    const scope: ChatScope = selection ? "selection" : "full";
+    const target = selection
+      ? { start: selection.start, end: selection.end, original: selection.text }
+      : { start: 0, end: liveText.length, original: liveText };
+    const id = ++chatSeq.current;
+    const turn: StudioChatTurn = {
+      id,
+      instruction,
+      scope,
+      excerpt: selection ? selection.text : `全文 ${countWords(liveText)} 字`,
+      target,
+      phase: "running",
+    };
+    setChatTurns((turns) => [...turns, turn]);
+    setChatInput("");
+    setChatBusy(true);
+    try {
+      const out = await complete(
+        active.id,
+        rewriteChatMessages({
+          title: studioDoc.title,
+          instruction,
+          ...(selection ? { selected: selection.text } : { fullText: liveText }),
+        }),
+        selection
+          ? Math.max(1800, countWords(selection.text) * 3)
+          : Math.min(8000, Math.max(2400, countWords(liveText) * 2 + 400)),
+      );
+      if (id !== chatSeq.current) return;
+      const clean = out.text.trim().replace(/^"""|"""$/g, "").trim();
+      if (!clean) throw new Error("模型没有返回内容");
+      setChatTurns((turns) =>
+        turns.map((item) => (item.id === id ? { ...item, phase: "ready", result: clean } : item)),
+      );
+    } catch (error) {
+      if (id !== chatSeq.current) return;
+      setChatTurns((turns) =>
+        turns.map((item) =>
+          item.id === id
+            ? {
+                ...item,
+                phase: "error",
+                error: error instanceof Error ? error.message : String(error),
+              }
+            : item,
+        ),
+      );
+      setChatInput((value) => value || instruction);
+    } finally {
+      if (id === chatSeq.current) setChatBusy(false);
+    }
+  };
+
+  const applyStudioChat = (turn: StudioChatTurn) => {
+    if (!turn.result || turn.applied) return;
+    const applied = studioRef.current?.applyRewrite({
+      result: turn.result,
+      scope: turn.scope,
+      start: turn.target.start,
+      end: turn.target.end,
+      original: turn.target.original,
+    });
+    if (!applied) {
+      setToast({ text: "原文已经改动，请重新选中要改的部分再试。", kind: "error" });
+      return;
+    }
+    setChatTurns((turns) =>
+      turns.map((item) => (item.id === turn.id ? { ...item, applied: true } : item)),
+    );
+    setToast({
+      text: turn.scope === "selection" ? "已替换选中的段落，可以撤销一次。" : "已替换全文，可以撤销一次。",
+      kind: "ok",
+    });
+  };
+
   const dateOf = (seconds: number) =>
     seconds > 0
       ? new Date(seconds * 1000).toLocaleDateString("zh-CN", { month: "2-digit", day: "2-digit" })
       : "";
 
   const workspaceName = workspace ? workspace.split(/[\\/]/).filter(Boolean).pop() : "";
+  const studioWords = countWords(studioText);
 
   return (
     <div className="jf-app">
@@ -320,9 +476,13 @@ export function App() {
         <main className={`jf-main${mode === "studio" ? "" : " jf-mode-hidden"}`}>
               <div className="jf-pane" key="studio">
                 <StudioPane
+                  ref={studioRef}
                   doc={studioDoc}
                   conn={active}
                   onNeedConnection={() => setSettingsOpen(true)}
+                  onSelectionChange={setStudioSelection}
+                  onTextChange={setStudioText}
+                  onOpenChat={() => focusChat()}
                   onSaved={(savedPath, nonce) => {
                     setStudioDoc((current) => {
                       if (!current || current.nonce !== nonce) return current;
@@ -337,23 +497,148 @@ export function App() {
               </div>
         </main>
         {mode === "studio" && studioDoc ? (
-              <aside className="jf-right">
-                <div className="jf-panel">
-                  <div className="jf-panel-head">
-                    <span>AI 改写</span>
-                  </div>
-                  <div className="jf-panel-note">
-                    <p className="jf-panel-kicker">改写方式</p>
-                    <p>选中正文里的一段，浮层会给出扩写、缩写、润色、重写，或者按你的要求改。</p>
-                    <p className="jf-muted">替换后可以撤销一次，回到动手前。</p>
-                  </div>
-                  <div className="jf-panel-art" aria-hidden="true">
-                    <span className="jf-panel-rule" />
-                    <span>选中一段 · 保留你的语气</span>
-                  </div>
+          <aside className="jf-right jf-chat-aside">
+            <div className="jf-chat">
+              <div className="jf-chat-head">
+                <div>
+                  <span className="jf-chat-kicker">改写对话</span>
+                  <h2 className="jf-chat-title">和笺帆说说</h2>
                 </div>
-              </aside>
+                <span className="jf-chat-model">{active ? active.model : "未连接"}</span>
+              </div>
+
+              <div className="jf-chat-scope">
+                <div className="jf-chat-scope-main">
+                  <span className="jf-chat-scope-label">改哪里</span>
+                  <span className="jf-chat-scope-title">
+                    {studioSelection ? `选中 ${countWords(studioSelection.text)} 字` : `全文 ${studioWords} 字`}
+                  </span>
+                  {studioSelection ? (
+                    <span className="jf-chat-scope-preview">
+                      {studioSelection.text.replace(/\s+/g, " ").trim().slice(0, 58)}
+                      {studioSelection.text.replace(/\s+/g, " ").trim().length > 58 ? "…" : ""}
+                    </span>
+                  ) : (
+                    <span className="jf-chat-scope-hint">没有选中段落时，默认改全文。</span>
+                  )}
+                </div>
+                {studioSelection ? (
+                  <button className="jf-chat-scope-action" type="button" onClick={clearStudioSelection}>
+                    改用全文
+                  </button>
+                ) : null}
+              </div>
+
+              {studioSelection ? (
+                <div className="jf-chat-quick">
+                  {[
+                    ["扩写", "把选中的这段扩写，保持原意和语气，写得更具体。"],
+                    ["缩写", "把选中的这段缩写，保留关键信息，删掉重复和空话。"],
+                    ["润色", "润色选中的这段，不改变意思，只让句子更顺。"],
+                    ["重写", "重写选中的这段，意思保留，换一种句式和用词。"],
+                  ].map(([label, prompt]) => (
+                    <button key={label} type="button" onClick={() => focusChat(prompt)}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+
+              <div className="jf-chat-thread" ref={chatThreadRef}>
+                {chatTurns.length === 0 ? (
+                  <div className="jf-chat-empty">
+                    <span className="jf-chat-empty-mark" aria-hidden="true">
+                      笺
+                    </span>
+                    <p>{studioSelection ? "这段已经带进来了。" : "先从全文开始，也可以选中一段再改。"}</p>
+                    <span>
+                      {studioSelection
+                        ? "想扩写、缩写，还是换一种说法？直接在下面说。"
+                        : "在编辑区选中一段，它会自动出现在这里；不选就改全文。"}
+                    </span>
+                  </div>
+                ) : (
+                  chatTurns.map((turn) => (
+                    <div className="jf-chat-turn" key={turn.id}>
+                      <div className="jf-chat-user">
+                        <span className="jf-chat-label">
+                          你 · {turn.scope === "selection" ? `选中 ${countWords(turn.target.original)} 字` : `全文 ${countWords(turn.target.original)} 字`}
+                        </span>
+                        <p className="jf-chat-prompt">{turn.instruction}</p>
+                        {turn.scope === "selection" ? (
+                          <p className="jf-chat-context">{turn.excerpt}</p>
+                        ) : null}
+                      </div>
+                      <div className={`jf-chat-ai jf-chat-ai-${turn.phase}`}>
+                        <span className="jf-chat-label">笺帆</span>
+                        {turn.phase === "running" ? (
+                          <div className="jf-chat-running">
+                            <span className="jf-ai-dots" />
+                            {turn.scope === "selection" ? "正在改这一段…" : "正在改全文…"}
+                          </div>
+                        ) : turn.phase === "error" ? (
+                          <p className="jf-chat-error">{turn.error}</p>
+                        ) : (
+                          <>
+                            <div className="jf-chat-result">{turn.result}</div>
+                            <div className="jf-chat-turn-foot">
+                              <span>{countWords(turn.result ?? "")} 字</span>
+                              <button
+                                className="jf-chat-apply"
+                                type="button"
+                                disabled={turn.applied}
+                                onClick={() => applyStudioChat(turn)}
+                              >
+                                {turn.applied
+                                  ? "已替换"
+                                  : turn.scope === "selection"
+                                    ? "替换选中"
+                                    : "替换全文"}
+                              </button>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="jf-chat-compose">
+                <textarea
+                  ref={chatInputRef}
+                  className="jf-chat-input"
+                  rows={3}
+                  value={chatInput}
+                  placeholder={
+                    studioSelection
+                      ? "想怎么改这一段？比如：再克制一点，少用形容词。"
+                      : "想怎么改全文？比如：结尾收慢一点，不要总结。"
+                  }
+                  onChange={(event) => setChatInput(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" && !event.shiftKey) {
+                      event.preventDefault();
+                      void sendStudioChat();
+                    }
+                  }}
+                />
+                <div className="jf-chat-compose-foot">
+                  <span>{studioSelection ? "只改选中段落" : "默认改全文"}</span>
+                  <button
+                    className="jf-primary jf-chat-send"
+                    type="button"
+                    disabled={chatBusy || !chatInput.trim()}
+                    onClick={() => void sendStudioChat()}
+                  >
+                    {chatBusy ? "改稿中…" : "发送"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </aside>
         ) : null}
+
       </div>
 
       {pendingAction ? (
@@ -407,19 +692,30 @@ export function App() {
 
 /* ------------------------------------------------------------------ 创作 */
 
-function StudioPane({
-  doc,
-  conn,
-  onNeedConnection,
-  onSaved,
-  onGoInspire,
-}: {
+type StudioPaneProps = {
   doc: StudioDoc | null;
   conn: Connection | null;
   onNeedConnection: () => void;
   onSaved: (path: string, nonce: number) => void;
+  onSelectionChange: (selection: StudioSelection | null) => void;
+  onTextChange: (text: string) => void;
+  onOpenChat: () => void;
   onGoInspire: () => void;
-}) {
+};
+
+const StudioPane = forwardRef<StudioHandle, StudioPaneProps>(function StudioPane(
+  {
+    doc,
+    conn,
+    onNeedConnection,
+    onSaved,
+    onSelectionChange,
+    onTextChange,
+    onOpenChat,
+    onGoInspire,
+  },
+  ref,
+) {
   const [text, setText] = useState("");
   const [status, setStatus] = useState<"saved" | "dirty" | "saving" | "error">("saved");
   const [path, setPath] = useState("");
@@ -441,11 +737,79 @@ function StudioPane({
       message?: string;
     }) | null
   >(null);
-  const [undo, setUndo] = useState<{ text: string; start: number; end: number; label: string } | null>(
-    null,
-  );
+  const [undo, setUndo] = useState<{
+    text: string;
+    start: number;
+    end: number;
+    label: string;
+    full?: boolean;
+  } | null>(null);
   const versionRef = useRef(0);
   const docNonceRef = useRef(0);
+
+  useImperativeHandle(ref, () => ({
+    getText: () => latest.current,
+    clearSelection: () => {
+      setBar(null);
+      const area = areaRef.current;
+      if (area) area.setSelectionRange(area.selectionEnd, area.selectionEnd);
+    },
+    applyRewrite: (input) => {
+      const before = latest.current;
+      if (input.scope === "full") {
+        if (before !== input.original) return false;
+      } else if (
+        input.start < 0 ||
+        input.end > before.length ||
+        before.slice(input.start, input.end) !== input.original
+      ) {
+        return false;
+      }
+      if (!input.result.trim()) return false;
+      const next =
+        input.scope === "full"
+          ? input.result
+          : before.slice(0, input.start) + input.result + before.slice(input.end);
+      if (next === before) return true;
+      const keep = input.scope === "full" ? 0 : (areaRef.current?.scrollTop ?? viewRef.current);
+      const spot =
+        input.scope === "full"
+          ? { start: 0, end: 0 }
+          : { start: input.start, end: input.start + input.result.length };
+      setUndo({
+        text: before,
+        start: input.scope === "full" ? 0 : input.start,
+        end: input.scope === "full" ? before.length : input.end,
+        label: "改写",
+        full: input.scope === "full",
+      });
+      latest.current = next;
+      versionRef.current += 1;
+      seq.current += 1;
+      setText(next);
+      setStatus("dirty");
+      setBar(null);
+      setJob(null);
+      if (input.scope === "selection") {
+        onSelectionChange({
+          text: input.result,
+          start: input.start,
+          end: input.start + input.result.length,
+        });
+      } else {
+        onSelectionChange(null);
+      }
+      onTextChange(next);
+      requestAnimationFrame(() => {
+        const area = areaRef.current;
+        if (!area) return;
+        area.focus();
+        area.setSelectionRange(spot.start, spot.end);
+        area.scrollTop = keep;
+      });
+      return true;
+    },
+  }));
 
   useEffect(() => {
     if (!doc) return;
@@ -460,6 +824,8 @@ function StudioPane({
     setBar(null);
     setJob(null);
     setUndo(null);
+    onSelectionChange(null);
+    onTextChange(doc.text);
     areaRef.current?.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc?.nonce]);
@@ -504,8 +870,10 @@ function StudioPane({
     const end = area.selectionEnd;
     if (end - start < 2) {
       setBar(null);
+      onSelectionChange(null);
       return;
     }
+    const selectedText = area.value.slice(start, end);
     const rect = box.getBoundingClientRect();
     const px = event && typeof event.clientX === "number" ? event.clientX : 0;
     const style = window.getComputedStyle(area);
@@ -523,6 +891,7 @@ function StudioPane({
     const caretTop = areaRect.top + padTop + lineCount * lineHeight - area.scrollTop;
     const x = Math.max(12, Math.min(px > 0 ? px - rect.left : rect.width / 2, rect.width - 340));
     const y = Math.max(12, Math.min(caretTop - rect.top - 50, rect.height - 300));
+    onSelectionChange({ text: selectedText, start, end });
     setBar({ x, y, start, end, custom: false, customText: "" });
   };
 
@@ -587,6 +956,8 @@ function StudioPane({
     setText(next);
     setStatus("dirty");
     setJob(null);
+    onSelectionChange(null);
+    onTextChange(next);
     requestAnimationFrame(() => {
       const area = areaRef.current;
       if (!area) return;
@@ -605,6 +976,8 @@ function StudioPane({
     setText(undo.text);
     setStatus("dirty");
     setUndo(null);
+    onSelectionChange(null);
+    onTextChange(undo.text);
     requestAnimationFrame(() => {
       const area = areaRef.current;
       if (!area) return;
@@ -656,13 +1029,20 @@ function StudioPane({
         value={text}
         spellCheck={false}
         onChange={(event) => {
-          latest.current = event.target.value;
+          const next = event.target.value;
+          latest.current = next;
           versionRef.current += 1;
-          setText(event.target.value);
+          setText(next);
           setStatus("dirty");
           setUndo(null);
+          setBar(null);
+          onSelectionChange(null);
+          onTextChange(next);
         }}
-        onMouseDown={() => setBar(null)}
+        onMouseDown={() => {
+          setBar(null);
+          onSelectionChange(null);
+        }}
         onBlur={() => {
           if (status === "dirty") void save();
         }}
@@ -682,6 +1062,7 @@ function StudioPane({
             seq.current += 1;
             setBar(null);
             setJob(null);
+            onSelectionChange(null);
           }
         }}
       />
@@ -716,7 +1097,19 @@ function StudioPane({
               <button type="button" onClick={() => void runEdit("polish")}>润色</button>
               <button type="button" onClick={() => void runEdit("rewrite")}>重写</button>
               <span className="jf-selbar-sep" />
-              <button type="button" onClick={() => setBar({ ...bar, custom: true })}>自定义</button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.matchMedia("(max-width: 1180px)").matches) {
+                    setBar({ ...bar, custom: true });
+                    return;
+                  }
+                  setBar(null);
+                  onOpenChat();
+                }}
+              >
+                自定义
+              </button>
             </>
           )}
         </div>
@@ -766,7 +1159,7 @@ function StudioPane({
 
       {undo ? (
         <div className="jf-undo-chip">
-          <span>已{undo.label}这一段</span>
+          <span>{undo.full ? "已改写全文" : `已${undo.label}这一段`}</span>
           <button type="button" onClick={undoEdit}>
             撤销
           </button>
@@ -779,7 +1172,7 @@ function StudioPane({
       </div>
     </div>
   );
-}
+});
 
 function actionName(action: EditAction): string {
   return { expand: "扩写", shorten: "缩写", polish: "润色", rewrite: "重写", custom: "改写" }[action];
