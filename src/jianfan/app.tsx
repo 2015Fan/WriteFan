@@ -756,7 +756,7 @@ export function App() {
           </div>
         </aside>
 
-        <div className={`jf-inspire-shell${mode === "inspire" ? "" : " jf-mode-hidden"}`}>
+        <div className={`jf-inspire-shell jf-mode-root${mode === "inspire" ? "" : " jf-mode-hidden"}`}>
           <InspireMode
             conn={active}
             workspace={workspace}
@@ -787,7 +787,7 @@ export function App() {
           />
         </div>
 
-        <main className={`jf-main${mode === "studio" ? "" : " jf-mode-hidden"}`}>
+        <main className={`jf-main jf-mode-root${mode === "studio" ? "" : " jf-mode-hidden"}`}>
               <div className="jf-pane" key="studio">
                 <StudioPane
                   ref={studioRef}

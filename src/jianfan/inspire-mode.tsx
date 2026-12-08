@@ -23,7 +23,7 @@ import heroNight from "./assets/hero-night.jpg";
 import heroStar from "./assets/theme-star-hero.jpg";
 import heroInk from "./assets/theme-ink-figure.jpg";
 
-type Phase = "idle" | "analyzing" | "clarify" | "outline" | "drafting" | "done";
+type Phase = "idle" | "talk" | "analyzing" | "clarify" | "outline" | "drafting" | "done";
 type Toast = { text: string; kind: "ok" | "error" };
 
 interface SectionState extends Section {
@@ -82,6 +82,7 @@ export function InspireMode(props: Props) {
   const cancelRef = useRef<(() => void) | null>(null);
   const runToken = useRef(0);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const talkRef = useRef<HTMLTextAreaElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const draftTurnRef = useRef<HTMLDivElement>(null);
   const askTurnRef = useRef<HTMLDivElement>(null);
@@ -227,6 +228,7 @@ export function InspireMode(props: Props) {
       notify({ text: "先添加一条连接，再开始写", kind: "error" });
       return;
     }
+    const fromTalk = phase === "talk";
     const explicitTarget = inferTargetWords(text);
     const target = explicitTarget ?? DEFAULT_WORDS;
     runToken.current += 1;
@@ -257,7 +259,7 @@ export function InspireMode(props: Props) {
       result = await analyzeTopic(conn.id, text, target);
     } catch (error) {
       setBusy(false);
-      setPhase("idle");
+      setPhase(fromTalk ? "talk" : "idle");
       notify({ text: `没来得及理解：${messageOf(error)}`, kind: "error" });
       return;
     }
@@ -277,6 +279,22 @@ export function InspireMode(props: Props) {
     setBatchAnswers(questions.map(() => ""));
     setPhase("clarify");
     setBusy(false);
+  };
+
+  const enterTalk = () => {
+    if (busy) return;
+    if (!conn) {
+      onNeedConnection();
+      notify({ text: "先添加一条连接，再开始写", kind: "error" });
+      return;
+    }
+    setPhase("talk");
+    requestAnimationFrame(() => talkRef.current?.focus());
+  };
+
+  const startOrTalk = () => {
+    if (input.trim()) void start();
+    else enterTalk();
   };
 
   const collectAnswers = (extra: { q: string; a: string }[] = []) => {
@@ -496,23 +514,36 @@ export function InspireMode(props: Props) {
     .replace(/\.md$/i, "");
 
   return (
-    <main className="jf-main jf-main-chat">
+    <main className={`jf-main jf-main-chat${phase === "idle" ? "" : " jf-main-talking"}`}>
+      <div className={`jf-hero-art${phase === "idle" ? "" : " jf-hero-art-dim"}`} aria-hidden="true">
+        <img className="jf-hero-img jf-hero-img-night" src={heroNight} alt="" draggable={false} />
+        <img className="jf-hero-img jf-hero-img-star" src={heroStar} alt="" draggable={false} />
+        <img className="jf-hero-img jf-hero-img-ink" src={heroInk} alt="" draggable={false} />
+        <img
+          className="jf-hero-img jf-hero-img-talk jf-hero-img-talk-night"
+          src={heroNight}
+          alt=""
+          draggable={false}
+        />
+        <img
+          className="jf-hero-img jf-hero-img-talk jf-hero-img-talk-star"
+          src={heroStar}
+          alt=""
+          draggable={false}
+        />
+        <div className="jf-hero-shade" />
+        <div className="jf-hero-art-caption jf-hero-art-caption-star">
+          <span className="jf-hero-art-line" />
+          <span>STARRY NIGHT · 1889</span>
+        </div>
+        <div className="jf-hero-art-caption jf-hero-art-caption-ink">
+          <span className="jf-hero-art-seal">诗</span>
+          <span className="jf-hero-art-vertical">李白行吟</span>
+        </div>
+      </div>
       <div className="jf-chat" ref={scroller} onScroll={keepFollowing}>
         {phase === "idle" ? (
           <div className="jf-hero">
-            <div className="jf-hero-art" aria-hidden="true">
-              <img className="jf-hero-img jf-hero-img-night" src={heroNight} alt="" draggable={false} />
-              <img className="jf-hero-img jf-hero-img-star" src={heroStar} alt="" draggable={false} />
-              <img className="jf-hero-img jf-hero-img-ink" src={heroInk} alt="" draggable={false} />
-              <div className="jf-hero-art-caption jf-hero-art-caption-star">
-                <span className="jf-hero-art-line" />
-                <span>STARRY NIGHT · 1889</span>
-              </div>
-              <div className="jf-hero-art-caption jf-hero-art-caption-ink">
-                <span className="jf-hero-art-seal">诗</span>
-                <span className="jf-hero-art-vertical">李白行吟</span>
-              </div>
-            </div>
             <div className="jf-hero-copy">
             <div className="jf-hero-eyebrow">
               <span className="jf-hero-eyebrow-rule" />
@@ -528,7 +559,7 @@ export function InspireMode(props: Props) {
                 onKeyDown={(event) => {
                   if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
                     event.preventDefault();
-                    void start();
+                    startOrTalk();
                   }
                 }}
                 placeholder="例如：写一篇关于秋天的散文"
@@ -539,7 +570,7 @@ export function InspireMode(props: Props) {
                 <span className="jf-kbd">
                   Ctrl + Enter · {hintedWords ? `约 ${hintedWords} 字` : `长文默认 ${DEFAULT_WORDS} 字`}
                 </span>
-                <button className="jf-primary" type="button" onClick={() => void start()} disabled={!input.trim() || busy}>
+                <button className="jf-primary" type="button" onClick={startOrTalk} disabled={busy}>
                   开始写
                 </button>
               </div>
@@ -557,7 +588,63 @@ export function InspireMode(props: Props) {
           </div>
         ) : (
           <div className="jf-thread">
-            {!opened ? (
+            {phase === "talk" ? (
+              <div className="jf-talk">
+                <div className="jf-talk-head">
+                  <div className="jf-avatar">笺</div>
+                  <div>
+                    <p className="jf-talk-kicker">灵感 · 先聊两句</p>
+                    <h2>想写点什么？</h2>
+                    <p className="jf-talk-sub">
+                      一句话、一个标题，或者半篇没写完的都行。想清楚再落笔，也不迟。
+                    </p>
+                  </div>
+                </div>
+                <div className="jf-talk-box">
+                  <textarea
+                    ref={talkRef}
+                    value={input}
+                    onChange={(event) => setInput(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+                        event.preventDefault();
+                        void start();
+                      }
+                    }}
+                    placeholder="例如：写一篇关于秋天的散文"
+                    rows={3}
+                  />
+                  <div className="jf-talk-foot">
+                    <span className="jf-kbd">Ctrl + Enter · 直接开始</span>
+                    <div className="jf-talk-actions">
+                      <button className="jf-ghost" type="button" onClick={() => setPhase("idle")}>
+                        回封面
+                      </button>
+                      <button className="jf-primary" type="button" onClick={() => void start()} disabled={!input.trim() || busy}>
+                        开始写
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div className="jf-talk-examples">
+                  {["写一篇关于秋天的散文", "写一段产品发布会的开场白", "帮我写一封辞职邮件"].map((text) => (
+                    <button
+                      key={text}
+                      type="button"
+                      className="jf-example"
+                      onClick={() => {
+                        setInput(text);
+                        requestAnimationFrame(() => talkRef.current?.focus());
+                      }}
+                    >
+                      {text}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {!opened && phase !== "talk" ? (
               <div className="jf-turn jf-turn-user">
                 <div className="jf-bubble jf-bubble-user">{topic}</div>
               </div>
@@ -578,7 +665,7 @@ export function InspireMode(props: Props) {
                   </div>
                 </div>
               </div>
-            ) : opened ? null : (
+            ) : opened || phase === "talk" ? null : (
               <div className="jf-turn">
                 <div className="jf-avatar">笺</div>
                 <div className="jf-bubble jf-bubble-quiet">

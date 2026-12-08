@@ -51,6 +51,10 @@ html[data-jf-theme="night"] {
   --rf-btn-shadow: 0 14px 30px -14px rgba(0, 0, 0, 0.75);
   --rf-glow-warm: rgba(120, 82, 50, 0.12);
   --rf-glow-blue: rgba(34, 66, 104, 0.28);
+  --rf-accent: #82b3e6;
+  --rf-accent-soft: rgba(130, 179, 230, 0.1);
+  --rf-accent-line: rgba(130, 179, 230, 0.4);
+  --rf-ring: rgba(130, 179, 230, 0.5);
   --rf-card-shadow: 0 34px 70px -30px rgba(0, 0, 0, 0.75), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
   --rf-serif: Georgia, "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
   --rf-sans: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
@@ -79,6 +83,10 @@ html[data-jf-theme="star"] {
   --rf-btn-shadow: 0 16px 32px -16px rgba(201, 164, 82, 0.48);
   --rf-glow-warm: rgba(230, 193, 106, 0.14);
   --rf-glow-blue: rgba(54, 96, 154, 0.22);
+  --rf-accent: #e7c06a;
+  --rf-accent-soft: rgba(231, 192, 106, 0.1);
+  --rf-accent-line: rgba(231, 192, 106, 0.4);
+  --rf-ring: rgba(231, 192, 106, 0.5);
   --rf-card-shadow: 0 34px 70px -30px rgba(0, 0, 0, 0.78), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
   --rf-serif: Georgia, "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
   --rf-sans: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
@@ -106,6 +114,10 @@ html[data-jf-theme="ink"] {
   --rf-btn-shadow: 0 14px 26px -16px rgba(45, 61, 66, 0.55);
   --rf-glow-warm: rgba(214, 178, 126, 0.2);
   --rf-glow-blue: rgba(159, 185, 185, 0.12);
+  --rf-accent: #a85536;
+  --rf-accent-soft: rgba(168, 85, 54, 0.09);
+  --rf-accent-line: rgba(168, 85, 54, 0.36);
+  --rf-ring: rgba(168, 85, 54, 0.38);
   --rf-card-shadow: 0 30px 60px -36px rgba(59, 49, 36, 0.35), 0 2px 8px rgba(59, 49, 36, 0.04);
   --rf-grain-blend: multiply;
   --rf-grain-opacity: 0.045;
@@ -273,6 +285,30 @@ html[data-jf-theme] .jf-switch-btn-on:hover {
   color: var(--rf-ink);
 }
 
+html[data-jf-theme="star"] .jf-switch-thumb {
+  background: linear-gradient(180deg, #152238 0%, #0c1728 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 0 0 1px rgba(231, 192, 106, 0.22),
+    0 6px 14px -6px rgba(0, 0, 0, 0.8);
+}
+
+html[data-jf-theme="night"] .jf-switch-thumb {
+  background: linear-gradient(180deg, #172538 0%, #0f1a2a 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 0 0 1px rgba(130, 179, 230, 0.16),
+    0 6px 14px -6px rgba(0, 0, 0, 0.8);
+}
+
+html[data-jf-theme="ink"] .jf-switch-thumb {
+  background: #fffdf7;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 0 0 1px rgba(168, 85, 54, 0.18),
+    0 4px 10px -4px rgba(59, 49, 36, 0.26);
+}
+
 html[data-jf-theme] .jf-top-right {
   gap: 10px;
 }
@@ -292,7 +328,7 @@ html[data-jf-theme] .jf-status {
 }
 
 html[data-jf-theme] .jf-status:hover {
-  background: color-mix(in srgb, var(--rf-ink) 5%, transparent);
+  background: var(--rf-accent-soft);
   color: var(--rf-ink-2);
 }
 
@@ -321,7 +357,7 @@ html[data-jf-theme] .jf-icon-btn {
 }
 
 html[data-jf-theme] .jf-icon-btn:hover {
-  background: color-mix(in srgb, var(--rf-ink) 5%, transparent);
+  background: var(--rf-accent-soft);
   color: var(--rf-ink);
 }
 
@@ -360,9 +396,30 @@ html[data-jf-theme] .jf-inspire-shell {
   min-height: 0;
 }
 
+html[data-jf-theme] .jf-inspire-shell > .jf-main {
+  flex: 1 1 auto;
+}
+
 html[data-jf-theme] .jf-inspire-shell.jf-mode-hidden,
 html[data-jf-theme] .jf-main.jf-mode-hidden {
   display: none;
+}
+
+/* 灵感/创作切换：入场轻落，避免整页硬切。 */
+html[data-jf-theme] .jf-mode-root:not(.jf-mode-hidden),
+html[data-jf-theme] .jf-chat-aside {
+  animation: jf-mode-in 340ms cubic-bezier(0.22, 0.75, 0.24, 1);
+}
+
+@keyframes jf-mode-in {
+  from {
+    opacity: 0.55;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 html[data-jf-theme] .jf-side {
@@ -451,12 +508,12 @@ html[data-jf-theme] .jf-side-item::before {
   height: 0;
   transform: translateY(-50%);
   border-radius: 2px;
-  background: var(--rf-blue);
+  background: var(--rf-accent);
   transition: height 240ms cubic-bezier(0.22, 0.9, 0.24, 1);
 }
 
 html[data-jf-theme] .jf-side-item-active {
-  background: color-mix(in srgb, var(--rf-blue) 7%, transparent);
+  background: var(--rf-accent-soft);
   box-shadow: none;
 }
 
@@ -756,10 +813,10 @@ html[data-jf-theme] .jf-hero-box {
 }
 
 html[data-jf-theme] .jf-hero-box:focus-within {
-  border-color: color-mix(in srgb, var(--rf-blue) 36%, var(--rf-line));
+  border-color: var(--rf-accent-line);
   box-shadow:
     var(--rf-card-shadow),
-    0 0 0 2px color-mix(in srgb, var(--rf-blue) 8%, transparent);
+    0 0 0 2px var(--rf-accent-soft);
 }
 
 html[data-jf-theme] .jf-hero-box textarea {
@@ -844,6 +901,21 @@ html[data-jf-theme] .jf-primary:disabled {
   transform: none;
 }
 
+html[data-jf-theme] .jf-app .jf-primary:disabled {
+  border: 1px solid var(--rf-line);
+  background: transparent;
+  color: var(--rf-muted);
+  box-shadow: none;
+  opacity: 0.72;
+  transform: none;
+}
+
+html[data-jf-theme] .jf-app button:focus-visible,
+html[data-jf-theme] .jf-app [role="button"]:focus-visible {
+  outline: 2px solid var(--rf-ring);
+  outline-offset: 2px;
+}
+
 html[data-jf-theme] .jf-hero-box .jf-primary {
   min-width: 104px;
 }
@@ -863,6 +935,7 @@ html[data-jf-theme] .jf-example {
   border: 0;
   border-radius: 0;
   background: transparent;
+  box-shadow: none;
   color: var(--rf-muted);
   font-family: var(--rf-sans);
   font-size: 12px;
@@ -879,11 +952,25 @@ html[data-jf-theme] .jf-example-index {
 }
 
 html[data-jf-theme] .jf-example:hover {
-  color: var(--rf-ink);
+  border-color: transparent;
+  background: transparent;
+  color: var(--rf-accent);
   text-decoration: underline;
   text-decoration-thickness: 1px;
-  text-decoration-color: color-mix(in srgb, var(--rf-ink) 30%, transparent);
+  text-decoration-color: color-mix(in srgb, var(--rf-accent) 45%, transparent);
   text-underline-offset: 4px;
+}
+
+html[data-jf-theme] .jf-app .jf-example {
+  border-color: transparent;
+  background: transparent;
+}
+
+html[data-jf-theme] .jf-app .jf-example:hover {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--rf-accent);
 }
 
 html[data-jf-theme] .jf-hero-note {
@@ -902,6 +989,245 @@ html[data-jf-theme] .jf-hero-note::before {
   width: 20px;
   height: 1px;
   background: var(--rf-line);
+}
+
+/* ------------------------------------------------- 灵感对话：背景留场 */
+html[data-jf-theme] .jf-main-chat > .jf-chat {
+  position: relative;
+  z-index: 1;
+}
+
+html[data-jf-theme] .jf-hero-img {
+  transition:
+    transform 920ms cubic-bezier(0.22, 0.9, 0.24, 1),
+    filter 920ms ease,
+    opacity 720ms ease;
+  transform-origin: 78% 40%;
+}
+
+html[data-jf-theme] .jf-hero-art-dim .jf-hero-art-caption {
+  opacity: 0;
+  transition: opacity 280ms ease;
+}
+
+/* 对话页：星夜/夜航换成整幅底图，和首页插画交叉淡入，不再只贴右上角。 */
+html[data-jf-theme] .jf-hero-art .jf-hero-img-talk {
+  top: -3%;
+  right: -3%;
+  width: 106%;
+  height: 106%;
+  object-fit: cover;
+  opacity: 0;
+  transform: scale(1.06);
+  transition:
+    opacity 960ms ease,
+    transform 1280ms cubic-bezier(0.22, 0.9, 0.24, 1);
+  will-change: opacity, transform;
+}
+
+html[data-jf-theme="star"] .jf-hero-img-talk-night,
+html[data-jf-theme="night"] .jf-hero-img-talk-star,
+html[data-jf-theme="ink"] .jf-hero-img-talk-star,
+html[data-jf-theme="ink"] .jf-hero-img-talk-night {
+  display: none;
+}
+
+html[data-jf-theme="star"] .jf-hero-img-talk-star {
+  object-position: 62% 36%;
+  filter: blur(11px) brightness(0.84) saturate(0.96);
+}
+
+html[data-jf-theme="night"] .jf-hero-img-talk-night {
+  object-position: 58% 44%;
+  filter: blur(11px) brightness(1.14) saturate(1.02);
+}
+
+html[data-jf-theme] .jf-hero-art-dim .jf-hero-img-talk {
+  opacity: 0.92;
+  transform: scale(1);
+}
+
+html[data-jf-theme="star"] .jf-hero-art-dim .jf-hero-img-star,
+html[data-jf-theme="night"] .jf-hero-art-dim .jf-hero-img-night {
+  opacity: 0;
+}
+
+/* 水墨：人物留在右侧，只把景深压下去，文字区用纸色蒙层托住。 */
+html[data-jf-theme="ink"] .jf-hero-art-dim .jf-hero-img-ink {
+  filter: blur(2px) contrast(0.98) saturate(0.92);
+  transform: translate(3%, 2%) scale(1.02);
+  opacity: 0.68;
+  -webkit-mask-image: radial-gradient(78% 86% at 64% 42%, #000 32%, transparent 80%);
+  mask-image: radial-gradient(78% 86% at 64% 42%, #000 32%, transparent 80%);
+}
+
+html[data-jf-theme] .jf-hero-art::after {
+  transition: opacity 960ms ease;
+}
+
+html[data-jf-theme] .jf-hero-art-dim::after {
+  opacity: 0;
+}
+
+html[data-jf-theme] .jf-hero-shade {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 960ms ease;
+}
+
+html[data-jf-theme] .jf-hero-art-dim .jf-hero-shade {
+  opacity: 1;
+}
+
+html[data-jf-theme="night"] .jf-hero-shade {
+  background:
+    linear-gradient(90deg, rgba(2, 5, 10, 0.78) 0%, rgba(2, 5, 10, 0.5) 28%, rgba(2, 5, 10, 0.12) 62%, rgba(2, 5, 10, 0.02) 100%),
+    radial-gradient(50% 54% at 38% 40%, rgba(2, 5, 10, 0.34), transparent 78%),
+    linear-gradient(180deg, rgba(2, 5, 10, 0.28) 0%, rgba(2, 5, 10, 0.46) 64%, rgba(2, 5, 10, 0.66) 100%);
+}
+
+html[data-jf-theme="star"] .jf-hero-shade {
+  background:
+    linear-gradient(90deg, rgba(3, 7, 15, 0.76) 0%, rgba(3, 7, 15, 0.46) 29%, rgba(3, 7, 15, 0.1) 62%, rgba(3, 7, 15, 0) 100%),
+    radial-gradient(50% 54% at 38% 40%, rgba(3, 7, 15, 0.34), transparent 78%),
+    linear-gradient(180deg, rgba(3, 7, 15, 0.28) 0%, rgba(3, 7, 15, 0.42) 62%, rgba(3, 7, 15, 0.62) 100%);
+}
+
+html[data-jf-theme="ink"] .jf-hero-shade {
+  background:
+    linear-gradient(180deg, rgba(249, 244, 233, 0.48) 0%, rgba(247, 240, 228, 0.64) 60%, rgba(246, 239, 225, 0.84) 100%),
+    radial-gradient(52% 56% at 44% 42%, rgba(249, 244, 233, 0.66), transparent 82%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-jf-theme] .jf-hero-art-dim {
+    animation: jf-chat-bg-drift 36s ease-in-out 1.1s infinite alternate;
+    will-change: transform;
+  }
+}
+
+@keyframes jf-chat-bg-drift {
+  from {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1.04) translate3d(-0.8%, 0.6%, 0);
+  }
+}
+
+/* ------------------------------------------------- 灵感对话：空白起聊 */
+html[data-jf-theme] .jf-talk {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: min(680px, 100%);
+  margin: 5vh auto 0;
+}
+
+html[data-jf-theme] .jf-talk-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+html[data-jf-theme] .jf-talk-kicker {
+  margin: 0 0 8px;
+  color: var(--rf-amber);
+  font-family: var(--rf-sans);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.26em;
+}
+
+html[data-jf-theme] .jf-talk-head h2 {
+  margin: 0 0 8px;
+  color: var(--rf-ink);
+  font-family: var(--rf-serif);
+  font-size: clamp(26px, 3vw, 33px);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  line-height: 1.35;
+}
+
+html[data-jf-theme] .jf-talk-sub {
+  max-width: 32em;
+  margin: 0;
+  color: var(--rf-ink-2);
+  font-family: var(--rf-serif);
+  font-size: 13.5px;
+  line-height: 2;
+}
+
+html[data-jf-theme] .jf-talk-box {
+  padding: 18px 20px 14px;
+  border: 1px solid var(--rf-line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--rf-paper) 88%, transparent);
+  box-shadow: var(--rf-card-shadow);
+  transition: border-color 260ms ease, box-shadow 260ms ease;
+}
+
+html[data-jf-theme] .jf-talk-box:focus-within {
+  border-color: var(--rf-accent-line);
+  box-shadow:
+    var(--rf-card-shadow),
+    0 0 0 2px var(--rf-accent-soft);
+}
+
+html[data-jf-theme] .jf-talk-box textarea {
+  width: 100%;
+  min-height: 84px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--rf-ink);
+  font-family: var(--rf-serif);
+  font-size: 17px;
+  line-height: 1.9;
+  letter-spacing: 0.02em;
+  caret-color: var(--rf-amber);
+}
+
+html[data-jf-theme] .jf-talk-box textarea::placeholder {
+  color: color-mix(in srgb, var(--rf-muted) 72%, transparent);
+  font-family: var(--rf-serif);
+  font-size: 15px;
+  letter-spacing: 0.04em;
+}
+
+html[data-jf-theme] .jf-talk-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rf-line-soft);
+}
+
+html[data-jf-theme] .jf-talk-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+html[data-jf-theme] .jf-talk-actions .jf-primary {
+  min-width: 96px;
+}
+
+html[data-jf-theme] .jf-talk-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+}
+
+html[data-jf-theme] .jf-talk-examples .jf-example {
+  color: var(--rf-ink-2);
+  font-size: 11.5px;
 }
 
 /* ----------------------------------------------------------- 对话 */
@@ -1086,8 +1412,25 @@ html[data-jf-theme] .jf-qcard button {
 }
 
 html[data-jf-theme] .jf-qcard button:hover {
-  border-color: color-mix(in srgb, var(--rf-blue) 40%, var(--rf-line));
-  color: var(--rf-ink);
+  border-color: var(--rf-accent-line);
+  color: var(--rf-accent);
+}
+
+html[data-jf-theme] .jf-qcard .jf-chip {
+  border-color: var(--rf-line-soft);
+  background: transparent;
+  color: var(--rf-ink-2);
+}
+
+html[data-jf-theme] .jf-qcard .jf-chip:hover {
+  border-color: var(--rf-accent-line);
+  color: var(--rf-accent);
+}
+
+html[data-jf-theme] .jf-qcard .jf-chip-on {
+  border-color: var(--rf-accent);
+  background: var(--rf-accent-soft);
+  color: var(--rf-accent);
 }
 
 html[data-jf-theme] .jf-qcard-input,
@@ -1118,7 +1461,7 @@ html[data-jf-theme] .jf-outline {
 html[data-jf-theme] .jf-qcard-input:focus,
 html[data-jf-theme] .jf-outline:focus {
   outline: none;
-  border-color: color-mix(in srgb, var(--rf-blue) 42%, var(--rf-line));
+  border-color: var(--rf-accent-line);
 }
 
 html[data-jf-theme] .jf-actions {
@@ -1144,9 +1487,14 @@ html[data-jf-theme] .jf-ghost {
 }
 
 html[data-jf-theme] .jf-ghost:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--rf-blue) 34%, var(--rf-line));
-  background: color-mix(in srgb, var(--rf-blue) 6%, transparent);
+  border-color: var(--rf-accent-line);
+  background: var(--rf-accent-soft);
   color: var(--rf-ink);
+}
+
+html[data-jf-theme] .jf-ghost:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
 }
 
 /* 成稿：一整页纸 */
@@ -1430,8 +1778,8 @@ html[data-jf-theme] .jf-flag em {
 }
 
 html[data-jf-theme] .jf-flag-on {
-  border-color: var(--rf-line-soft);
-  background: color-mix(in srgb, var(--rf-blue) 5%, transparent);
+  border-color: color-mix(in srgb, var(--rf-accent) 22%, var(--rf-line-soft));
+  background: var(--rf-accent-soft);
 }
 
 /* ----------------------------------------------------------- 创作 */
@@ -1735,7 +2083,7 @@ html[data-jf-theme] .jf-selbar button {
 
 html[data-jf-theme] .jf-selbar button:hover {
   color: var(--rf-ink);
-  background: color-mix(in srgb, var(--rf-blue) 7%, transparent);
+  background: var(--rf-accent-soft);
 }
 
 html[data-jf-theme] .jf-selbar-sep {
@@ -1929,14 +2277,14 @@ html[data-jf-theme] .jf-nav-item:hover {
 
 html[data-jf-theme] .jf-nav-item-on {
   border-color: transparent;
-  background: color-mix(in srgb, var(--rf-blue) 6%, transparent);
+  background: var(--rf-accent-soft);
   box-shadow: none;
   color: var(--rf-ink);
   font-weight: 600;
 }
 
 html[data-jf-theme] .jf-nav-item-on:hover {
-  background: color-mix(in srgb, var(--rf-blue) 6%, transparent);
+  background: var(--rf-accent-soft);
   color: var(--rf-ink);
 }
 
@@ -2033,9 +2381,9 @@ html[data-jf-theme] .jf-form input:focus,
 html[data-jf-theme] .jf-form select:focus,
 html[data-jf-theme] .jf-form textarea:focus {
   outline: none;
-  border-color: color-mix(in srgb, var(--rf-blue) 48%, var(--rf-line));
+  border-color: var(--rf-accent-line);
   background: var(--rf-paper);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--rf-blue) 10%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--rf-accent) 9%, transparent);
 }
 
 html[data-jf-theme] .jf-form .jf-ghost {
@@ -2125,7 +2473,7 @@ html[data-jf-theme] .jf-conn-item:hover {
 
 html[data-jf-theme] .jf-conn-item-on {
   border-color: var(--rf-line-soft);
-  background: color-mix(in srgb, var(--rf-blue) 6%, transparent);
+  background: var(--rf-accent-soft);
 }
 
 html[data-jf-theme] .jf-conn-name {
@@ -2184,8 +2532,8 @@ html[data-jf-theme] .jf-theme-card:hover {
 }
 
 html[data-jf-theme] .jf-theme-card-on {
-  border-color: color-mix(in srgb, var(--rf-blue) 52%, transparent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--rf-blue) 7%, transparent);
+  border-color: var(--rf-accent-line);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--rf-accent) 7%, transparent);
 }
 
 html[data-jf-theme] .jf-theme-card-head strong {
@@ -2348,6 +2696,18 @@ html[data-jf-theme] .jf-toast {
   }
 }
 
+/* 首页在窄窗收起插画，但对话页仍需要这层背景留场。 */
+@media (max-width: 1100px) {
+  html[data-jf-theme] .jf-hero-art-dim {
+    display: block;
+  }
+
+  /* 水墨人物收窄后会压到标题，窄窗只留纸底。 */
+  html[data-jf-theme="ink"] .jf-hero-art-dim {
+    display: none;
+  }
+}
+
 /* ----------------------------------------------------------- 创作改写对话 */
 
 html[data-jf-theme] .jf-chat-aside {
@@ -2493,8 +2853,8 @@ html[data-jf-theme] .jf-chat-quick button {
 }
 
 html[data-jf-theme] .jf-chat-quick button:hover {
-  border-color: color-mix(in srgb, var(--rf-blue) 36%, var(--rf-line));
-  color: var(--rf-blue);
+  border-color: var(--rf-accent-line);
+  color: var(--rf-accent);
 }
 
 html[data-jf-theme] .jf-chat-thread {
@@ -2656,17 +3016,17 @@ html[data-jf-theme] .jf-chat-turn-foot > span {
 
 html[data-jf-theme] .jf-chat-apply {
   padding: 3px 10px;
-  border: 1px solid color-mix(in srgb, var(--rf-blue) 30%, var(--rf-line));
+  border: 1px solid var(--rf-accent-line);
   border-radius: 999px;
   background: transparent;
-  color: var(--rf-blue);
+  color: var(--rf-accent);
   font-family: var(--rf-sans);
   font-size: 9.5px;
   letter-spacing: 0.04em;
 }
 
 html[data-jf-theme] .jf-chat-apply:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--rf-blue) 8%, transparent);
+  background: var(--rf-accent-soft);
 }
 
 html[data-jf-theme] .jf-chat-apply:disabled {
@@ -2703,8 +3063,8 @@ html[data-jf-theme] .jf-chat-input::placeholder {
 }
 
 html[data-jf-theme] .jf-chat-input:focus {
-  border-color: color-mix(in srgb, var(--rf-blue) 46%, var(--rf-line-soft));
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--rf-blue) 7%, transparent);
+  border-color: var(--rf-accent-line);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--rf-accent) 8%, transparent);
 }
 
 html[data-jf-theme] .jf-chat-compose-foot {
@@ -3054,7 +3414,7 @@ html[data-jf-theme] .jf-chat-resizer::before {
   bottom: 0;
   left: 0;
   width: 1px;
-  background: color-mix(in srgb, var(--rf-blue) 26%, transparent);
+  background: color-mix(in srgb, var(--rf-accent) 26%, transparent);
   transition:
     width 160ms ease,
     background 160ms ease,
@@ -3085,8 +3445,8 @@ html[data-jf-theme] .jf-chat-resizer:hover::before,
 html[data-jf-theme] .jf-chat-resizer:focus-visible::before,
 html[data-jf-theme] .jf-chat-resizer-on::before {
   width: 2px;
-  background: color-mix(in srgb, var(--rf-blue) 66%, transparent);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--rf-blue) 34%, transparent);
+  background: var(--rf-accent-line);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--rf-accent) 30%, transparent);
 }
 
 html[data-jf-theme] .jf-chat-resizer:hover::after,
@@ -3607,7 +3967,7 @@ html[data-jf-theme="star"] .jf-app .jf-primary {
   border-color: transparent;
   background: linear-gradient(135deg, #e3c078 0%, #c39a45 100%);
   color: #101a2c;
-  box-shadow: 0 8px 22px -10px rgba(216, 181, 99, 0.55);
+  box-shadow: 0 6px 16px -9px rgba(216, 181, 99, 0.5);
 }
 
 html[data-jf-theme="star"] .jf-app .jf-primary:hover:not(:disabled) {
