@@ -22,7 +22,15 @@ import {
 } from "./api";
 import { InspireMode, type OpenedDoc } from "./inspire-mode";
 import { selectionMessages, toPlainText, type EditAction } from "./inspire";
-import { CloseIcon, DeskScene, FolderIcon, GearIcon, LogoMark, MoonIcon, PenIcon, PlusIcon, SparkIcon, SunIcon } from "./pixels";
+import {
+  GlyphClose,
+  GlyphFolder,
+  GlyphPlus,
+  GlyphSliders,
+  GlyphMoon,
+  GlyphSun,
+  InkPage,
+} from "./glyphs";
 
 type Mode = "inspire" | "studio";
 type Theme = "warm" | "night";
@@ -134,7 +142,9 @@ export function App() {
     <div className="jf-app">
       <header className="jf-top">
         <div className="jf-brand">
-          <Logo />
+          <span className="jf-brand-seal" aria-hidden="true">
+            笺
+          </span>
           <span className="jf-brand-name">笺帆</span>
           <span className="jf-brand-en">Verse Wind</span>
         </div>
@@ -155,10 +165,10 @@ export function App() {
             onClick={() => setTheme(theme === "warm" ? "night" : "warm")}
             title={theme === "warm" ? "晨光纸页 · 切换夜航" : "夜航 · 切换暖色"}
           >
-            {theme === "warm" ? <SunIcon /> : <MoonIcon />}
+            {theme === "warm" ? <GlyphSun size={17} /> : <GlyphMoon size={17} />}
           </button>
           <button className="jf-icon-btn" type="button" onClick={() => setSettingsOpen(true)} title="设置">
-            <GearIcon />
+            <GlyphSliders size={20} />
           </button>
         </div>
       </header>
@@ -169,7 +179,7 @@ export function App() {
             <span>{mode === "inspire" ? "文稿" : "文件"}</span>
             <div className="jf-side-actions">
               <button className="jf-icon-btn" type="button" title="新建" onClick={newDoc}>
-                <PlusIcon />
+                <GlyphPlus size={16} />
               </button>
               <button
                 className="jf-icon-btn"
@@ -177,7 +187,7 @@ export function App() {
                 title={workspace ? `工作区：${workspace}` : "选择工作区"}
                 onClick={() => void chooseWorkspace()}
               >
-                <FolderIcon />
+                <GlyphFolder size={16} />
               </button>
             </div>
           </div>
@@ -256,9 +266,10 @@ export function App() {
             <aside className="jf-right">
               <div className="jf-panel">
                 <div className="jf-panel-head">
-                  <span>AI</span>
+                  <span>AI 改写</span>
                 </div>
                 <div className="jf-panel-note">
+                  <p className="jf-panel-kicker">改写方式</p>
                   <p>打开一篇稿子，选中正文里的一段，浮层里就能：</p>
                   <ul>
                     <li>扩写</li>
@@ -270,7 +281,7 @@ export function App() {
                   <p className="jf-muted">替换后可以撤销一次，回到动手前。</p>
                 </div>
                 <div className="jf-panel-art" aria-hidden="true">
-                  <DeskScene width={118} />
+                  <span className="jf-panel-rule" />
                   <span>选中一段 · 保留你的语气</span>
                 </div>
               </div>
@@ -486,7 +497,7 @@ function StudioPane({
       <div className="jf-studio-empty">
         <div className="jf-studio-card">
           <div className="jf-studio-art" aria-hidden="true">
-            <DeskScene width={132} />
+            <InkPage width={176} />
           </div>
           <h2>创作区还没有稿子</h2>
           <p>在灵感模式写完一篇，点「转入创作」，稿子会变成 txt 出现在这里，可以直接改、选中改写。</p>
@@ -750,7 +761,7 @@ function SettingsDialog(props: {
         <div className="jf-modal-head">
           <span>设置</span>
           <button className="jf-icon-btn" type="button" onClick={onClose} title="关闭">
-            <CloseIcon />
+            <GlyphClose size={17} />
           </button>
         </div>
         <div className="jf-settings">
@@ -978,7 +989,6 @@ function ModeSwitch({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) => 
         className={mode === "inspire" ? "jf-switch-btn jf-switch-btn-on" : "jf-switch-btn"}
         onClick={() => onChange("inspire")}
       >
-        <SparkIcon />
         <span>灵感</span>
       </button>
       <button
@@ -988,17 +998,11 @@ function ModeSwitch({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) => 
         className={mode === "studio" ? "jf-switch-btn jf-switch-btn-on" : "jf-switch-btn"}
         onClick={() => onChange("studio")}
       >
-        <PenIcon />
         <span>创作</span>
       </button>
     </div>
   );
 }
-
-function Logo() {
-  return <LogoMark size={24} />;
-}
-
 
 
 

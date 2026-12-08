@@ -16,7 +16,9 @@ import {
   type Question,
   type Section,
 } from "./inspire";
-import { ExportIcon, HeroScene, PenIcon, SparkIcon } from "./pixels";
+import { GlyphExport, GlyphPen, GlyphSpark } from "./glyphs";
+import heroWarm from "./assets/hero-warm.png";
+import heroNight from "./assets/hero-night.jpg";
 
 type Phase = "idle" | "analyzing" | "clarify" | "outline" | "drafting" | "done";
 type Toast = { text: string; kind: "ok" | "error" };
@@ -362,9 +364,13 @@ export function InspireMode(props: Props) {
       <div className="jf-chat" ref={scroller}>
         {phase === "idle" ? (
           <div className="jf-hero">
+            <div className="jf-hero-art" aria-hidden="true">
+              <img className="jf-hero-img jf-hero-img-warm" src={heroWarm} alt="" draggable={false} />
+              <img className="jf-hero-img jf-hero-img-night" src={heroNight} alt="" draggable={false} />
+            </div>
             <div className="jf-hero-copy">
             <div className="jf-hero-eyebrow">
-              <span className="jf-hero-pulse" />
+              <span className="jf-hero-eyebrow-rule" />
               灵感模式 · 一句话起稿
             </div>
             <h1>你想写点什么？</h1>
@@ -392,20 +398,14 @@ export function InspireMode(props: Props) {
               </div>
             </div>
             <div className="jf-examples">
-              {["写一篇关于秋天的散文", "写一段产品发布会的开场白", "帮我写一封辞职邮件"].map((text) => (
+              {["写一篇关于秋天的散文", "写一段产品发布会的开场白", "帮我写一封辞职邮件"].map((text, index) => (
                 <button key={text} type="button" className="jf-example" onClick={() => setInput(text)}>
+                  <span className="jf-example-index">0{index + 1}</span>
                   {text}
                 </button>
               ))}
             </div>
-            </div>
-            <div className="jf-hero-art" aria-hidden="true">
-              <div className="jf-hero-glow" />
-              <HeroScene width={252} />
-              <span className="jf-hero-caption">
-                <i />
-                一页一页，把想法写完
-              </span>
+            <p className="jf-hero-note">文稿只留在你的电脑里 · 不经过云端</p>
             </div>
           </div>
         ) : (
@@ -589,15 +589,15 @@ export function InspireMode(props: Props) {
                   ) : (
                     <div className="jf-actions">
                       <button className="jf-primary" type="button" onClick={() => void exportDoc()}>
-                        <ExportIcon />
+                        <GlyphExport size={16} />
                         导出文件
                       </button>
                       <button className="jf-ghost" type="button" onClick={() => onTransfer(draft, title)}>
-                        <PenIcon />
+                        <GlyphPen size={16} />
                         转入创作
                       </button>
                       <button className="jf-ghost" type="button" onClick={resetSession}>
-                        <SparkIcon />
+                        <GlyphSpark size={16} />
                         写下一篇
                       </button>
                     </div>
