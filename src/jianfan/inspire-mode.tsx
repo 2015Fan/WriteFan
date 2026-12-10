@@ -18,7 +18,7 @@ import {
   type Question,
   type Section,
 } from "./inspire";
-import { GlyphExport, GlyphPen, GlyphSpark } from "./glyphs";
+import { GlyphCopy, GlyphExport, GlyphPen, GlyphSeal, GlyphSpark } from "./glyphs";
 import heroNight from "./assets/hero-night.jpg";
 import heroStar from "./assets/theme-star-hero.jpg";
 import heroInk from "./assets/theme-ink-figure.jpg";
@@ -40,12 +40,15 @@ interface Props {
   conn: Connection | null;
   workspace: string | null;
   styleText: string;
+  styleName: string | null;
+  onOpenStyles: () => void;
   openedDoc: OpenedDoc | null;
   newSession: number;
   onNeedConnection: () => void;
   onDocsChanged: () => void;
   onSavedPathChange?: (path: string) => void;
   onTransfer: (markdown: string, title: string) => void;
+  onCritique: (markdown: string, title: string) => void;
   onWritingChange?: (writing: boolean) => void;
   onDraftGuardChange?: (guarded: boolean) => void;
   notify: (toast: Toast) => void;
@@ -54,7 +57,7 @@ interface Props {
 const MAX_QUESTIONS = 15;
 
 export function InspireMode(props: Props) {
-  const { conn, workspace, styleText, openedDoc, newSession, onNeedConnection, onDocsChanged, onSavedPathChange, onTransfer, onWritingChange, onDraftGuardChange, notify } =
+  const { conn, workspace, styleText, styleName, onOpenStyles, openedDoc, newSession, onNeedConnection, onDocsChanged, onSavedPathChange, onTransfer, onCritique, onWritingChange, onDraftGuardChange, notify } =
     props;
 
   const [phase, setPhase] = useState<Phase>("idle");
@@ -505,6 +508,16 @@ export function InspireMode(props: Props) {
     }
   };
 
+  const copyAll = async () => {
+    if (!draft.trim()) return;
+    try {
+      await navigator.clipboard.writeText(draft);
+      notify({ text: "已复制全文", kind: "ok" });
+    } catch {
+      notify({ text: "复制失败，请手动选中正文", kind: "error" });
+    }
+  };
+
   const currentSection = activeIndex >= 0 ? sections[activeIndex] : null;
   const hintedWords = inferTargetWords(input);
   const headLabel = opened ? "文稿" : partial ? "已停下" : streaming ? "正在写" : paused ? "已暂停" : "成稿";
@@ -583,6 +596,16 @@ export function InspireMode(props: Props) {
                 </button>
               ))}
             </div>
+            <button
+              className={`jf-hero-style${styleName ? " is-set" : ""}`}
+              type="button"
+              onClick={onOpenStyles}
+              title="风格库：先定这篇的语气"
+            >
+              <GlyphPen size={12} />
+              <span>{styleName ? `本篇语气 · ${styleName}` : "给这篇定个语气"}</span>
+              <span className="jf-hero-style-arrow">风格库 →</span>
+            </button>
             <p className="jf-hero-note">文稿只留在你的电脑里 · 不经过云端</p>
             </div>
           </div>
@@ -821,9 +844,17 @@ export function InspireMode(props: Props) {
                         <GlyphExport size={16} />
                         导出文件
                       </button>
+                      <button className="jf-ghost" type="button" onClick={() => void copyAll()}>
+                        <GlyphCopy size={16} />
+                        复制全文
+                      </button>
                       <button className="jf-ghost" type="button" onClick={() => onTransfer(draft, title)}>
                         <GlyphPen size={16} />
                         转入创作
+                      </button>
+                      <button className="jf-ghost" type="button" onClick={() => onCritique(draft, title)}>
+                        <GlyphSeal size={16} />
+                        请人评一评
                       </button>
                       <button className="jf-ghost" type="button" onClick={resetSession}>
                         <GlyphSpark size={16} />

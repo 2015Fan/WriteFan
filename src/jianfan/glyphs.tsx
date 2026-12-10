@@ -24,6 +24,16 @@ export function GlyphPlus(props: IconProps) {
   );
 }
 
+/** 印章：一方框加一道内白，用在「请人评一评」上。 */
+export function GlyphSeal(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <rect x="4.2" y="4.2" width="15.6" height="15.6" rx="3.2" />
+      <path d="M8.6 12h6.8" />
+    </svg>
+  );
+}
+
 export function GlyphFolder(props: IconProps) {
   return (
     <svg {...base(props)}>
@@ -101,6 +111,15 @@ export function GlyphSpark(props: IconProps) {
     <svg {...base(props)}>
       <path d="M12 3.4l1.7 5.1 5.1 1.7-5.1 1.7-1.7 5.1-1.7-5.1-5.1-1.7 5.1-1.7z" />
       <path d="M18.6 15.4l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z" opacity=".6" />
+    </svg>
+  );
+}
+
+export function GlyphCopy(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <rect x="8.6" y="8.6" width="10.8" height="10.8" rx="1.8" />
+      <path d="M15.4 5.6H6.4a1.8 1.8 0 0 0-1.8 1.8v9" />
     </svg>
   );
 }

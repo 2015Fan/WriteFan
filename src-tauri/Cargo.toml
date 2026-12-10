@@ -1,8 +1,8 @@
 [package]
 name = "textus"
-version = "1.4.11-rc.4"
-description = "Textus: an Integrated Writing Environment, designed for professional writing"
-authors = ["CatVinci Studio"]
+version = "0.1.0"
+description = "笺帆：一个安静的中文写作台（基于 Textus 的个人分支）"
+authors = ["Fan"]
 edition = "2021"
 
 [workspace]

@@ -1,7 +1,10 @@
 {
-  "name": "textus",
+  "name": "jianfan",
   "private": true,
-  "version": "1.4.11-rc.4",
+  "version": "0.1.0",
+  "description": "笺帆 · 一个安静的中文写作台：先理解再动笔，本机存稿，密钥不留明文。",
+  "author": "Fan",
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=26"

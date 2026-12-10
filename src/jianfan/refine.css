@@ -550,6 +550,24 @@ html[data-jf-theme] .jf-side-empty {
   line-height: 1.85;
 }
 
+html[data-jf-theme] .jf-side-sum {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 9px 12px;
+  color: var(--rf-muted);
+  font-family: var(--rf-sans);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+
+html[data-jf-theme] .jf-side-sum i {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--rf-ink) 26%, transparent);
+}
+
 html[data-jf-theme] .jf-side-foot {
   padding: 12px 8px 2px;
   border-top: 1px solid var(--rf-line-soft);
@@ -1234,16 +1252,28 @@ html[data-jf-theme] .jf-talk-examples .jf-example {
 
 html[data-jf-theme] .jf-chat {
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--rf-ink) 16%, transparent) transparent;
+  scrollbar-color: transparent transparent;
+}
+
+html[data-jf-theme] .jf-chat:hover {
+  scrollbar-color: color-mix(in srgb, var(--rf-ink) 14%, transparent) transparent;
 }
 
 html[data-jf-theme] .jf-chat::-webkit-scrollbar {
-  width: 8px;
+  width: 6px;
 }
 
 html[data-jf-theme] .jf-chat::-webkit-scrollbar-thumb {
   border-radius: 999px;
-  background: color-mix(in srgb, var(--rf-ink) 14%, transparent);
+  background: transparent;
+}
+
+html[data-jf-theme] .jf-chat:hover::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--rf-ink) 12%, transparent);
+}
+
+html[data-jf-theme] .jf-chat::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--rf-ink) 20%, transparent);
 }
 
 html[data-jf-theme] .jf-chat::-webkit-scrollbar-track {
@@ -1856,18 +1886,28 @@ html[data-jf-theme] .jf-editor-area {
     0 44px 86px -58px rgba(24, 42, 60, 0.6),
     0 1px 0 rgba(255, 255, 255, 0.5) inset;
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--rf-ink) 13%, transparent) transparent;
+  scrollbar-color: transparent transparent;
+}
+
+html[data-jf-theme] .jf-editor-area:hover {
+  scrollbar-color: color-mix(in srgb, var(--rf-ink) 11%, transparent) transparent;
 }
 
 html[data-jf-theme] .jf-editor-area::-webkit-scrollbar {
-  width: 10px;
+  width: 7px;
 }
 
 html[data-jf-theme] .jf-editor-area::-webkit-scrollbar-thumb {
-  border: 3px solid transparent;
-  background-clip: padding-box;
   border-radius: 999px;
-  background-color: color-mix(in srgb, var(--rf-ink) 14%, transparent);
+  background-color: transparent;
+}
+
+html[data-jf-theme] .jf-editor-area:hover::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--rf-ink) 10%, transparent);
+}
+
+html[data-jf-theme] .jf-editor-area:hover::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--rf-ink) 18%, transparent);
 }
 
 html[data-jf-theme] .jf-editor-area::selection {
@@ -3387,7 +3427,7 @@ html[data-jf-theme] .jf-chat-send:disabled {
 
 @media (min-width: 1181px) {
   html[data-jf-theme] .jf-app .jf-body-studio:not(.jf-body-studio-empty) {
-    grid-template-columns: 236px minmax(0, 1fr) var(--jf-chat-width, 320px);
+    grid-template-columns: 220px minmax(0, 1fr) max(304px, var(--jf-chat-width, 336px));
   }
 }
 
@@ -3531,83 +3571,14 @@ html[data-jf-theme] .jf-editor-frame-corner {
 }
 
 @media (min-width: 761px) {
-  /* 星夜创作页：自画像贴右缘整幅渐隐，不留浮空画框与右侧空白。 */
-  html[data-jf-theme="star"] .jf-app .jf-editor-art {
-    display: block;
-    position: absolute;
-    z-index: 0;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    width: min(520px, 52%);
-    overflow: hidden;
-    pointer-events: none;
-  }
-
-  /* 不铺整块压色，交给图像自身的渐隐遮罩，避免出现方框色差。 */
-  html[data-jf-theme="star"] .jf-app .jf-editor-art::before {
-    display: none;
-  }
-
-  html[data-jf-theme="star"] .jf-app .jf-editor-art::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: url("./assets/theme-star-studio.png") 100% 50% / auto 100% no-repeat;
-    opacity: 0.9;
-    -webkit-mask-image:
-      linear-gradient(to left, #000 0%, #000 40%, rgba(0, 0, 0, 0.45) 66%, transparent 92%),
-      linear-gradient(to bottom, transparent 0%, #000 5%, #000 95%, transparent 100%);
-    -webkit-mask-composite: source-in;
-    mask-image:
-      linear-gradient(to left, #000 0%, #000 40%, rgba(0, 0, 0, 0.45) 66%, transparent 92%),
-      linear-gradient(to bottom, transparent 0%, #000 5%, #000 95%, transparent 100%);
-    mask-composite: intersect;
-  }
-
-  html[data-jf-theme="star"] .jf-app .jf-editor-body .jf-editor-area {
-    padding-right: clamp(140px, 20vw, 280px);
-    border-color: transparent;
-    background: transparent;
-    box-shadow: none;
-  }
-
-  /* 水墨创作页：原迹直接叠在宣纸上，去掉画框与纸色块，消除色差。 */
-  html[data-jf-theme="ink"] .jf-app .jf-editor-art {
-    display: block;
-    position: absolute;
-    z-index: 0;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    width: min(460px, 46%);
-    overflow: hidden;
-    pointer-events: none;
-    mix-blend-mode: darken;
-  }
-
-  html[data-jf-theme="ink"] .jf-app .jf-editor-art::before {
-    display: none;
-  }
-
-  html[data-jf-theme="ink"] .jf-app .jf-editor-art::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: url("./assets/theme-ink-figure.jpg") 100% 50% / auto 100% no-repeat;
-    opacity: 0.72;
-    -webkit-mask-image:
-      linear-gradient(to left, #000 0%, #000 36%, rgba(0, 0, 0, 0.5) 60%, transparent 88%),
-      linear-gradient(to bottom, transparent 0%, #000 6%, #000 94%, transparent 100%);
-    -webkit-mask-composite: source-in;
-    mask-image:
-      linear-gradient(to left, #000 0%, #000 36%, rgba(0, 0, 0, 0.5) 60%, transparent 88%),
-      linear-gradient(to bottom, transparent 0%, #000 6%, #000 94%, transparent 100%);
-    mask-composite: intersect;
-  }
-
-  html[data-jf-theme="ink"] .jf-app .jf-editor-body .jf-editor-area {
-    padding-right: clamp(120px, 16vw, 220px);
+  /* 创作页不放装饰画：整幅让给正文，居中一列，两侧留白对称。
+     星夜 / 水墨的画只出现在灵感页，创作时不占地方。 */
+  html[data-jf-theme="star"] #root .jf-editor-body .jf-editor-area,
+  html[data-jf-theme="ink"] #root .jf-editor-body .jf-editor-area {
+    width: min(880px, 100%);
+    max-width: 880px;
+    margin: 12px auto 14px;
+    padding: 40px clamp(40px, 5vw, 72px) 60px;
     border-color: transparent;
     background: transparent;
     box-shadow: none;

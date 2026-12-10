@@ -35,7 +35,9 @@ import {
   type TestStep,
 } from "./api";
 import { InspireMode, type OpenedDoc } from "./inspire-mode";
+import { CritiqueMode } from "./critique-mode";
 import { countWords, rewriteChatMessages, selectionMessages, toPlainText, type EditAction } from "./inspire";
+import { CRITIC_ACTIVE_KEY, CRITIC_PERSONAS, loadCustomCritics, saveCustomCritics, WRITER_STYLES, type CriticPersona, type StyleItem } from "./taste";
 import {
   GlyphClose,
   GlyphFolder,
@@ -46,23 +48,23 @@ import {
   InkPage,
 } from "./glyphs";
 
-type Mode = "inspire" | "studio";
-type Theme = "night" | "star" | "ink";
-type SettingsTab = "connections" | "appearance" | "about";
+type Mode = "inspire" | "studio" | "critique";
+type Theme = "sujian" | "moyan" | "night" | "star" | "ink";
+type SettingsTab = "connections" | "styles" | "appearance" | "about";
 type EditorFont = "serif" | "sans" | "mono";
 type Toast = { text: string; kind: "ok" | "error" };
 type StudioDoc = { title: string; text: string; nonce: number; path?: string; fresh?: boolean };
 type StudioSelection = { text: string; start: number; end: number };
 type ChatScope = "selection" | "full";
 
-const CHAT_MIN_WIDTH = 280;
-const CHAT_DEFAULT_WIDTH = 320;
+const CHAT_MIN_WIDTH = 304;
+const CHAT_DEFAULT_WIDTH = 336;
 const CHAT_MAX_WIDTH = 520;
 
 /** 右侧对话栏最大宽度：给正文留出至少约 424px 的编辑宽度。 */
 function chatMaxWidth() {
   const viewport = typeof window === "undefined" ? 1440 : window.innerWidth;
-  return Math.min(CHAT_MAX_WIDTH, Math.max(CHAT_MIN_WIDTH, viewport - 236 - 544));
+  return Math.min(CHAT_MAX_WIDTH, Math.max(CHAT_MIN_WIDTH, viewport - 220 - 544));
 }
 
 function clampChatWidth(value: number) {
@@ -82,33 +84,25 @@ const EDITOR_FONT_LABELS: Record<EditorFont, string> = {
 const DEFAULT_EDITOR_SIZE = 16;
 const DEFAULT_EDITOR_LEADING = 1.9;
 
-/** 正文排版偏好存 localStorage，不碰文稿；风格库只给提示，不读取正文。 */
-const STYLE_PROMPTS = [
-  {
-    title: "短句留白",
-    text: "写得短一点：多用短句，少用形容词，删掉解释性的句子。",
-  },
-  {
-    title: "口语自然",
-    text: "像说话一样写：少用书面词，句子放松一点，别端着。",
-  },
-  {
-    title: "古典雅致",
-    text: "用一点古文的节奏：句子短，少虚词，意象干净，不要堆辞藻。",
-  },
-  {
-    title: "冷峻克制",
-    text: "语气冷一点：不抒情，不解释，只写动作和事实。",
-  },
-  {
-    title: "感官细写",
-    text: "多写看得见、听得见、摸得到的东西，少写判断和总结。",
-  },
-  {
-    title: "轻一点",
-    text: "别写太满：留白，允许一句话只说一半，让读者自己接。",
-  },
-] as const;
+/** 风格库 = 本篇的写作口径：只影响语气，不读取正文。内置作家来自 taste.ts，用户可自建并持久化。 */
+const STYLE_PRESETS: StyleItem[] = WRITER_STYLES;
+
+const STYLE_STORE_KEY = "jianfan.styles.custom";
+const STYLE_ACTIVE_KEY = "jianfan.styles.active";
+
+function loadCustomStyles(): StyleItem[] {
+  try {
+    const raw = localStorage.getItem(STYLE_STORE_KEY);
+    if (!raw) return [];
+    const list = JSON.parse(raw);
+    if (!Array.isArray(list)) return [];
+    return list
+      .filter((item) => item && typeof item.name === "string" && typeof item.text === "string")
+      .map((item) => ({ id: String(item.id), name: String(item.name), text: String(item.text), custom: true }));
+  } catch {
+    return [];
+  }
+}
 type StudioRewrite = {
   result: string;
   scope: ChatScope;
@@ -138,10 +132,12 @@ export function App() {
   const [theme, setTheme] = useState<Theme>(() => {
     try {
       const saved = localStorage.getItem("jianfan.theme");
-      if (saved === "star" || saved === "ink" || saved === "night") return saved;
-      return saved === "warm" ? "ink" : "night";
+      if (saved === "sujian" || saved === "moyan" || saved === "night" || saved === "star" || saved === "ink") {
+        return saved;
+      }
+      return saved === "warm" ? "ink" : "sujian";
     } catch {
-      return "night";
+      return "sujian";
     }
   });
   const [store, setStore] = useState<StoreView>({
@@ -152,7 +148,25 @@ export function App() {
   });
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("connections");
+  const [settingsLibSeg, setSettingsLibSeg] = useState<"write" | "critic">("write");
   const [styleLibraryOpen, setStyleLibraryOpen] = useState(false);
+  const [critiqueTarget, setCritiqueTarget] = useState<{ title: string; text: string } | null>(null);
+  const [customStyles, setCustomStyles] = useState<StyleItem[]>(() => loadCustomStyles());
+  const [customCritics, setCustomCritics] = useState<CriticPersona[]>(() => loadCustomCritics());
+  const [criticId, setCriticId] = useState<string>(() => {
+    try {
+      return localStorage.getItem(CRITIC_ACTIVE_KEY) || CRITIC_PERSONAS[0].id;
+    } catch {
+      return CRITIC_PERSONAS[0].id;
+    }
+  });
+  const [activeStyleId, setActiveStyleId] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(STYLE_ACTIVE_KEY);
+    } catch {
+      return null;
+    }
+  });
   const [editorFont, setEditorFont] = useState<EditorFont>(() => {
     try {
       const saved = localStorage.getItem("jianfan.editorFont");
@@ -376,12 +390,14 @@ export function App() {
 
   const openDoc = (doc: DocEntry) => {
     if (mode === "studio" ? studioDoc?.path === doc.path : openedDoc?.path === doc.path) return;
-    guarded("打开文稿后，当前的问答与大纲不会保留。", () => {
+    const apply = () => {
       void (async () => {
         try {
           const text = await readDoc(doc.path);
           if (mode === "studio") {
             setStudioDoc({ title: doc.name, text, nonce: Date.now(), path: doc.path });
+          } else if (mode === "critique") {
+            setCritiqueTarget({ title: doc.name, text });
           } else {
             setOpenedDoc({ path: doc.path, text, nonce: Date.now() });
           }
@@ -389,7 +405,13 @@ export function App() {
           setToast({ text: `打不开：${String(error)}`, kind: "error" });
         }
       })();
-    });
+    };
+    // 评模式只是换一篇稿子来看，不该弹"问答与大纲会丢掉"
+    if (mode === "critique") {
+      apply();
+      return;
+    }
+    guarded("打开文稿后，当前的问答与大纲不会保留。", apply);
   };
 
   const newDoc = () => {
@@ -441,8 +463,9 @@ export function App() {
     }
   };
 
-  const openSettings = (tab: SettingsTab = "connections") => {
+  const openSettings = (tab: SettingsTab = "connections", seg?: "write" | "critic") => {
     setSettingsTab(tab);
+    if (seg) setSettingsLibSeg(seg);
     setSettingsOpen(true);
   };
 
@@ -451,12 +474,124 @@ export function App() {
     requestAnimationFrame(() => chatInputRef.current?.focus());
   };
 
-  const pickStylePrompt = (text: string) => {
-    setStyleLibraryOpen(false);
-    setChatInput(text);
-    setToast({ text: "风格提示已放进改写框，可以接着改。", kind: "ok" });
-    requestAnimationFrame(() => focusChat(text));
+  const allStyles = [...STYLE_PRESETS, ...customStyles];
+  const activeStyle = allStyles.find((item) => item.id === activeStyleId) ?? null;
+
+  /** 评模式看哪一篇：优先用户在评模式里点开的稿子，其次创作区当前稿。 */
+  const critiqueDoc = useMemo(() => {
+    if (critiqueTarget) return critiqueTarget;
+    if (studioDoc) return { title: studioDoc.title, text: studioDoc.text };
+    return null;
+  }, [critiqueTarget, studioDoc]);
+
+  // 预设换过之后，旧的口径 id 可能已经不存在，这里顺手清掉，免得按钮显示"已设定"却点开是空的。
+  useEffect(() => {
+    if (activeStyleId && ![...STYLE_PRESETS, ...customStyles].some((item) => item.id === activeStyleId)) {
+      setActiveStyleId(null);
+      try {
+        localStorage.removeItem(STYLE_ACTIVE_KEY);
+      } catch {
+        /* 忽略 */
+      }
+    }
+  }, [activeStyleId, customStyles]);
+
+  const applyStyle = (item: StyleItem) => {
+    setActiveStyleId(item.id);
+    try {
+      localStorage.setItem(STYLE_ACTIVE_KEY, item.id);
+    } catch {
+      /* 偏好存不住也不影响本次写作 */
+    }
+    setToast({ text: `本篇语气：${item.name}`, kind: "ok" });
   };
+
+  const clearStyle = () => {
+    setActiveStyleId(null);
+    try {
+      localStorage.removeItem(STYLE_ACTIVE_KEY);
+    } catch {
+      /* 忽略 */
+    }
+    setToast({ text: "已取消语气设定。", kind: "ok" });
+  };
+
+  const pushStyleToChat = (item: StyleItem) => {
+    setStyleLibraryOpen(false);
+    setChatInput(item.text);
+    setToast({ text: "提示已放进改写框，可以接着改。", kind: "ok" });
+    requestAnimationFrame(() => focusChat(item.text));
+  };
+
+  const saveCustomStyle = (name: string, text: string) => {
+    const trimmedText = text.trim();
+    if (!trimmedText) return;
+    const item: StyleItem = {
+      id: `c-${Date.now()}`,
+      name: name.trim().slice(0, 12) || "未命名",
+      text: trimmedText,
+      custom: true,
+    };
+    const next = [...customStyles, item];
+    setCustomStyles(next);
+    try {
+      localStorage.setItem(STYLE_STORE_KEY, JSON.stringify(next));
+    } catch {
+      /* 忽略 */
+    }
+    applyStyle(item);
+  };
+
+  const removeCustomStyle = (id: string) => {
+    const next = customStyles.filter((item) => item.id !== id);
+    setCustomStyles(next);
+    try {
+      localStorage.setItem(STYLE_STORE_KEY, JSON.stringify(next));
+    } catch {
+      /* 忽略 */
+    }
+    if (activeStyleId === id) clearStyle();
+  };
+
+  const allCritics = [...CRITIC_PERSONAS, ...customCritics];
+
+  const pickCritic = (id: string) => {
+    setCriticId(id);
+    try {
+      localStorage.setItem(CRITIC_ACTIVE_KEY, id);
+    } catch {
+      /* 忽略 */
+    }
+  };
+
+  const createCritic = (draft: { name: string; role: string; line: string; prompt: string }) => {
+    const item: CriticPersona = {
+      id: `cc-${Date.now()}`,
+      name: draft.name.trim() || "无名评者",
+      role: draft.role.trim(),
+      line: draft.line.trim(),
+      prompt: draft.prompt.trim(),
+      custom: true,
+    };
+    const next = [...customCritics, item];
+    setCustomCritics(next);
+    saveCustomCritics(next);
+    pickCritic(item.id);
+    return item.id;
+  };
+
+  const removeCritic = (id: string) => {
+    const next = customCritics.filter((item) => item.id !== id);
+    setCustomCritics(next);
+    saveCustomCritics(next);
+    if (criticId === id) pickCritic(CRITIC_PERSONAS[0].id);
+  };
+
+  useEffect(() => {
+    if (!CRITIC_PERSONAS.some((item) => item.id === criticId) && !customCritics.some((item) => item.id === criticId)) {
+      setCriticId(CRITIC_PERSONAS[0].id);
+    }
+  }, [criticId, customCritics]);
 
   const beginChatResize = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
@@ -652,6 +787,15 @@ export function App() {
             <span className="jf-status-text">{active ? active.model : "未连接"}</span>
           </button>
           <button
+            className={`jf-icon-btn jf-style-entry-btn${activeStyle ? " is-set" : ""}`}
+            type="button"
+            onClick={() => openSettings("styles")}
+            title={activeStyle ? `本篇语气：${activeStyle.name}（在设置里管理风格库）` : "风格库（在设置里管理）"}
+          >
+            <GlyphPen size={17} />
+            {activeStyle ? <span className="jf-style-dot" /> : null}
+          </button>
+          <button
             className="jf-icon-btn jf-theme-entry"
             type="button"
             onClick={() => openSettings("appearance")}
@@ -670,7 +814,7 @@ export function App() {
       >
         <aside className="jf-side">
           <div className="jf-side-head">
-            <span>{mode === "inspire" ? "文稿" : "文件"}</span>
+            <span>{mode === "studio" ? "文件" : "文稿"}</span>
             <div className="jf-side-actions">
               <button
                 className="jf-icon-btn"
@@ -715,6 +859,12 @@ export function App() {
             </div>
           </div>
           <div className="jf-side-list">
+            {mode === "inspire" && writing ? (
+              <div className="jf-side-item jf-side-item-drafting" aria-live="polite">
+                <span className="jf-side-dot" aria-hidden="true" />
+                <span className="jf-side-item-title">正在写…</span>
+              </div>
+            ) : null}
             {docs.length === 0 ? (
               <p className="jf-side-empty">
                 {mode === "studio" ? "还没有稿子。点 + 新建，或文件夹图标打开电脑里的 txt。" : "写下第一篇，文稿会出现在这里。"}
@@ -751,6 +901,13 @@ export function App() {
               })
             )}
           </div>
+          <div className="jf-side-sum">
+            <span>{docs.length} 篇</span>
+            <i aria-hidden="true" />
+            <span>
+              {docs.reduce((sum, doc) => sum + (doc.words || 0), 0).toLocaleString("zh-CN")} 字
+            </span>
+          </div>
           <div className="jf-side-foot" title={workspace ?? "默认目录"}>
             {workspaceName ? `工作区 · ${workspaceName}` : "本地 · 默认文稿库"}
           </div>
@@ -760,7 +917,9 @@ export function App() {
           <InspireMode
             conn={active}
             workspace={workspace}
-            styleText=""
+            styleText={activeStyle?.text ?? ""}
+            styleName={activeStyle?.name ?? null}
+            onOpenStyles={() => setStyleLibraryOpen(true)}
             openedDoc={openedDoc}
             newSession={newSession}
             onNeedConnection={() => openSettings("connections")}
@@ -781,11 +940,33 @@ export function App() {
               });
               setMode("studio");
             }}
+            onCritique={(markdown, title) => {
+              const plain = toPlainText(markdown);
+              const lines = plain.split(/\r?\n/);
+              if (lines[0]?.trim() === title.trim()) lines.shift();
+              setCritiqueTarget({ title, text: lines.join("\n").replace(/^\n+/, "") });
+              setMode("critique");
+            }}
             onWritingChange={setWriting}
             onDraftGuardChange={setSoftGuard}
             notify={setToast}
           />
         </div>
+
+        <main className={`jf-main jf-mode-root jf-critique-root${mode === "critique" ? "" : " jf-mode-hidden"}`}>
+          <CritiqueMode
+            doc={critiqueDoc}
+            conn={active}
+            critics={allCritics}
+            criticId={criticId}
+            onPickCritic={pickCritic}
+            onCreateCritic={createCritic}
+            onRemoveCritic={removeCritic}
+            onManageCritics={() => openSettings("styles", "critic")}
+            onNeedConnection={() => openSettings("connections")}
+            onGoInspire={() => setMode("inspire")}
+          />
+        </main>
 
         <main className={`jf-main jf-mode-root${mode === "studio" ? "" : " jf-mode-hidden"}`}>
               <div className="jf-pane" key="studio">
@@ -793,6 +974,7 @@ export function App() {
                   ref={studioRef}
                   doc={studioDoc}
                   conn={active}
+                  styleName={activeStyle?.name ?? null}
                   onNeedConnection={() => openSettings("connections")}
                   onSelectionChange={setStudioSelection}
                   onTextChange={setStudioText}
@@ -1010,6 +1192,7 @@ export function App() {
           store={store}
           theme={theme}
           initialTab={settingsTab}
+          initialSeg={settingsLibSeg}
           editorFont={editorFont}
           editorSize={editorSize}
           editorLeading={editorLeading}
@@ -1017,6 +1200,17 @@ export function App() {
           onEditorSizeChange={setEditorSize}
           onEditorLeadingChange={setEditorLeading}
           onThemeChange={setTheme}
+          styles={allStyles}
+          activeStyleId={activeStyleId}
+          onApplyStyle={applyStyle}
+          onClearStyle={clearStyle}
+          onAddStyle={saveCustomStyle}
+          onRemoveStyle={removeCustomStyle}
+          critics={allCritics}
+          activeCriticId={criticId}
+          onPickCritic={pickCritic}
+          onAddCritic={createCritic}
+          onRemoveCritic={removeCritic}
           onClose={() => setSettingsOpen(false)}
           onChanged={(next) => {
             setStore(next);
@@ -1026,7 +1220,21 @@ export function App() {
       ) : null}
 
       {styleLibraryOpen ? (
-        <StyleLibraryDialog onPick={pickStylePrompt} onClose={() => setStyleLibraryOpen(false)} />
+        <StyleLibraryDialog
+          presets={STYLE_PRESETS}
+          custom={customStyles}
+          activeId={activeStyleId}
+          onApply={applyStyle}
+          onClear={clearStyle}
+          onPush={pushStyleToChat}
+          onSave={saveCustomStyle}
+          onRemove={removeCustomStyle}
+          onManage={() => {
+            setStyleLibraryOpen(false);
+            openSettings("styles");
+          }}
+          onClose={() => setStyleLibraryOpen(false)}
+        />
       ) : null}
 
       {mode === "studio" && typeHud ? (
@@ -1045,6 +1253,7 @@ export function App() {
 type StudioPaneProps = {
   doc: StudioDoc | null;
   conn: Connection | null;
+  styleName: string | null;
   onNeedConnection: () => void;
   onSaved: (path: string, nonce: number) => void;
   onSelectionChange: (selection: StudioSelection | null) => void;
@@ -1058,6 +1267,7 @@ const StudioPane = forwardRef<StudioHandle, StudioPaneProps>(function StudioPane
   {
     doc,
     conn,
+    styleName,
     onNeedConnection,
     onSaved,
     onSelectionChange,
@@ -1384,9 +1594,15 @@ const StudioPane = forwardRef<StudioHandle, StudioPaneProps>(function StudioPane
           <span className="jf-editor-status">
             {status === "saved" ? "已保存" : status === "saving" ? "保存中…" : status === "error" ? "保存失败" : "未保存"}
           </span>
-          <button className="jf-ghost jf-styles-btn" type="button" onClick={onOpenStyles} title="风格提示库">
+          <button
+            className={`jf-ghost jf-styles-btn${styleName ? " is-set" : ""}`}
+            type="button"
+            onClick={onOpenStyles}
+            title={styleName ? `本篇语气：${styleName}` : "风格库"}
+          >
             <GlyphPen size={13} />
             风格库
+            {styleName ? <span className="jf-style-dot" /> : null}
           </button>
           <button className="jf-ghost" type="button" onClick={() => void save()}>
             保存
@@ -1565,10 +1781,231 @@ function actionName(action: EditAction): string {
 
 /* ------------------------------------------------------------------ 设置 */
 
+/** 设置里的「风格」板块：写（作家与自定语气）与评（评稿人设）都收在这一处。 */
+function StylesPane(props: {
+  initialSeg: "write" | "critic";
+  styles: StyleItem[];
+  activeStyleId: string | null;
+  onApplyStyle: (item: StyleItem) => void;
+  onClearStyle: () => void;
+  onAddStyle: (name: string, text: string) => void;
+  onRemoveStyle: (id: string) => void;
+  critics: CriticPersona[];
+  activeCriticId: string;
+  onPickCritic: (id: string) => void;
+  onAddCritic: (draft: { name: string; role: string; line: string; prompt: string }) => string;
+  onRemoveCritic: (id: string) => void;
+}) {
+  const [seg, setSeg] = useState<"write" | "critic">(props.initialSeg);
+  const [styleName, setStyleName] = useState("");
+  const [styleText, setStyleText] = useState("");
+  const [criticForm, setCriticForm] = useState({ name: "", prompt: "" });
+  const [err, setErr] = useState("");
+  const [flash, setFlash] = useState("");
+
+  const builtinWriters = props.styles.filter((item) => !item.custom);
+  const customWriters = props.styles.filter((item) => item.custom);
+  const builtinCritics = props.critics.filter((item) => !item.custom);
+  const customCritics = props.critics.filter((item) => item.custom);
+
+  const addStyle = () => {
+    if (!styleText.trim()) {
+      setErr("先写一句口径，再说它像谁。");
+      return;
+    }
+    props.onAddStyle(styleName, styleText);
+    setStyleName("");
+    setStyleText("");
+    setErr("");
+    setFlash("已存下，并设为本篇语气。");
+  };
+
+  const addCritic = () => {
+    if (!criticForm.prompt.trim()) {
+      setErr("评价设定是这位评稿人的全部，至少写一句。");
+      return;
+    }
+    props.onAddCritic({ name: criticForm.name, role: "", line: "", prompt: criticForm.prompt });
+    setCriticForm({ name: "", prompt: "" });
+    setErr("");
+    setFlash("已存下，评模式会用这位。");
+  };
+
+  const styleCard = (item: StyleItem) => (
+    <div key={item.id} className={item.id === props.activeStyleId ? "jf-namecard is-on" : "jf-namecard"}>
+      <div className="jf-namecard-top">
+        <span className="jf-namecard-name">{item.name}</span>
+        {item.id === props.activeStyleId ? <span className="jf-namecard-flag">正在用</span> : null}
+      </div>
+      {item.line ? <span className="jf-namecard-line">{item.line}</span> : null}
+      <p className="jf-namecard-text">{item.text}</p>
+      <div className="jf-namecard-acts">
+        <button type="button" className="jf-ghost jf-lib-act" onClick={() => props.onApplyStyle(item)}>
+          设为本篇
+        </button>
+        {item.custom ? (
+          <button type="button" className="jf-ghost jf-lib-act jf-lib-del" onClick={() => props.onRemoveStyle(item.id)}>
+            删除
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+
+  const criticCard = (item: CriticPersona) => (
+    <div key={item.id} className={item.id === props.activeCriticId ? "jf-namecard is-on" : "jf-namecard"}>
+      <div className="jf-namecard-top">
+        <span className="jf-namecard-name">{item.name}</span>
+        {item.id === props.activeCriticId ? <span className="jf-namecard-flag">当前</span> : null}
+      </div>
+      <p className="jf-namecard-text">{item.prompt}</p>
+      <div className="jf-namecard-acts">
+        <button type="button" className="jf-ghost jf-lib-act" onClick={() => props.onPickCritic(item.id)}>
+          请这位
+        </button>
+        {item.custom ? (
+          <button type="button" className="jf-ghost jf-lib-act jf-lib-del" onClick={() => props.onRemoveCritic(item.id)}>
+            删除
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="jf-lib">
+      <div className="jf-lib-seg" role="tablist">
+        <button
+          type="button"
+          className={seg === "write" ? "jf-lib-tab is-on" : "jf-lib-tab"}
+          onClick={() => {
+            setSeg("write");
+            setErr("");
+            setFlash("");
+          }}
+        >
+          写<span>写作风格</span>
+        </button>
+        <button
+          type="button"
+          className={seg === "critic" ? "jf-lib-tab is-on" : "jf-lib-tab"}
+          onClick={() => {
+            setSeg("critic");
+            setErr("");
+            setFlash("");
+          }}
+        >
+          评<span>评稿人</span>
+        </button>
+      </div>
+
+      {seg === "write" ? (
+        <div className="jf-lib-body">
+          <p className="jf-lib-note">
+            写作时用哪条语气。设定只进起草的提示词，不读你的正文，也不会写进稿子。
+          </p>
+
+          <div className="jf-lib-group">
+            <p className="jf-lib-group-title">内置</p>
+            <div className="jf-cardgrid">{builtinWriters.map(styleCard)}</div>
+          </div>
+
+          {customWriters.length ? (
+            <div className="jf-lib-group">
+              <p className="jf-lib-group-title">自己写的</p>
+              <div className="jf-cardgrid">{customWriters.map(styleCard)}</div>
+            </div>
+          ) : null}
+
+          {props.activeStyleId ? (
+            <button type="button" className="jf-ghost jf-lib-clear" onClick={props.onClearStyle}>
+              取消本篇语气
+            </button>
+          ) : null}
+
+          <div className="jf-lib-form">
+            <p className="jf-lib-group-title">新增一条</p>
+            <div className="jf-form">
+              <label>
+                <span>名字</span>
+                <input value={styleName} onChange={(e) => setStyleName(e.target.value)} placeholder="例如：夜航笔调" />
+              </label>
+              <label>
+                <span>口径</span>
+                <textarea
+                  rows={3}
+                  value={styleText}
+                  onChange={(e) => setStyleText(e.target.value)}
+                  placeholder="句子怎么走、写什么、避开什么。起草时会照这条走。"
+                />
+              </label>
+              <div className="jf-form-actions">
+                <button type="button" className="jf-primary" onClick={addStyle}>
+                  存下并设为本篇
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="jf-lib-body">
+          <p className="jf-lib-note">
+            评稿人就是一条人设提示词：他是什么脾气、怎么说话、只在意哪几件事。这段话原样交给模型，批语由你的模型出，不打分。
+          </p>
+
+          <div className="jf-lib-group">
+            <p className="jf-lib-group-title">内置</p>
+            <div className="jf-cardgrid">{builtinCritics.map(criticCard)}</div>
+          </div>
+
+          {customCritics.length ? (
+            <div className="jf-lib-group">
+              <p className="jf-lib-group-title">自己写的</p>
+              <div className="jf-cardgrid">{customCritics.map(criticCard)}</div>
+            </div>
+          ) : null}
+
+          <div className="jf-lib-form">
+            <p className="jf-lib-group-title">新增一位</p>
+            <div className="jf-form">
+              <label>
+                <span>名字</span>
+                <input
+                  value={criticForm.name}
+                  onChange={(e) => setCriticForm({ ...criticForm, name: e.target.value })}
+                  placeholder="例如：老周"
+                />
+              </label>
+              <label>
+                <span>评价设定</span>
+                <textarea
+                  rows={4}
+                  value={criticForm.prompt}
+                  onChange={(e) => setCriticForm({ ...criticForm, prompt: e.target.value })}
+                  placeholder="他是什么脾气、怎么说话、只在意哪几件事。这段话会原样交给模型。"
+                />
+              </label>
+              <div className="jf-form-actions">
+                <button type="button" className="jf-primary" onClick={addCritic}>
+                  存下并选他
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {err ? <p className="jf-lib-err">{err}</p> : null}
+      {flash && !err ? <p className="jf-lib-flash">{flash}</p> : null}
+    </div>
+  );
+}
+
 function SettingsDialog(props: {
   store: StoreView;
   theme: Theme;
   initialTab: SettingsTab;
+  initialSeg: "write" | "critic";
   editorFont: EditorFont;
   editorSize: number;
   editorLeading: number;
@@ -1576,6 +2013,17 @@ function SettingsDialog(props: {
   onEditorSizeChange: (size: number) => void;
   onEditorLeadingChange: (leading: number) => void;
   onThemeChange: (theme: Theme) => void;
+  styles: StyleItem[];
+  activeStyleId: string | null;
+  onApplyStyle: (item: StyleItem) => void;
+  onClearStyle: () => void;
+  onAddStyle: (name: string, text: string) => void;
+  onRemoveStyle: (id: string) => void;
+  critics: CriticPersona[];
+  activeCriticId: string;
+  onPickCritic: (id: string) => void;
+  onAddCritic: (draft: { name: string; role: string; line: string; prompt: string }) => string;
+  onRemoveCritic: (id: string) => void;
   onClose: () => void;
   onChanged: (store: StoreView) => void;
   notify: (toast: { text: string; kind: "ok" | "error" }) => void;
@@ -1584,6 +2032,7 @@ function SettingsDialog(props: {
     store,
     theme,
     initialTab,
+    initialSeg,
     editorFont,
     editorSize,
     editorLeading,
@@ -1591,6 +2040,17 @@ function SettingsDialog(props: {
     onEditorSizeChange,
     onEditorLeadingChange,
     onThemeChange,
+    styles,
+    activeStyleId,
+    onApplyStyle,
+    onClearStyle,
+    onAddStyle,
+    onRemoveStyle,
+    critics,
+    activeCriticId,
+    onPickCritic,
+    onAddCritic,
+    onRemoveCritic,
     onClose,
     onChanged,
     notify,
@@ -1720,6 +2180,7 @@ function SettingsDialog(props: {
           <nav className="jf-settings-nav">
             {[
               ["connections", "连接"],
+              ["styles", "风格"],
               ["appearance", "主题"],
               ["about", "关于"],
             ].map(([key, label]) => (
@@ -1882,14 +2343,33 @@ function SettingsDialog(props: {
               </div>
             ) : null}
 
+            {tab === "styles" ? (
+              <StylesPane
+                initialSeg={initialSeg}
+                styles={styles}
+                activeStyleId={activeStyleId}
+                onApplyStyle={onApplyStyle}
+                onClearStyle={onClearStyle}
+                onAddStyle={onAddStyle}
+                onRemoveStyle={onRemoveStyle}
+                critics={critics}
+                activeCriticId={activeCriticId}
+                onPickCritic={onPickCritic}
+                onAddCritic={onAddCritic}
+                onRemoveCritic={onRemoveCritic}
+              />
+            ) : null}
+
             {tab === "appearance" ? (
               <div className="jf-theme-picker">
                 <p className="jf-theme-title">主题</p>
-                <p className="jf-theme-sub">三套主题，切换只影响界面，不会改动文稿。</p>
+                <p className="jf-theme-sub">一张纸、一支笔，切换只影响界面，不会改动文稿。</p>
                 <div className="jf-theme-grid">
                   {([
+                    ["sujian", "素笺", "暖白纸 · 墨色字", "浅色。留白为主，只留一点朱砂做印记。"],
+                    ["moyan", "墨砚", "暖黑 · 纸色字", "深色。同一套骨架，夜里不刺眼。"],
                     ["night", "夜航", "深蓝夜色 · 安静写字", "低亮、克制，适合晚上。"],
-                    ["star", "星夜", "星空旋涡 · 金色题签", "灵感页右侧铺开星空，创作页留一幅写意肖像。"],
+                    ["star", "星夜", "星空旋涡 · 金色题签", "灵感页右侧铺开星空，创作页整幅留给正文。"],
                     ["ink", "水墨", "宣纸 · 墨迹 · 李白", "宣纸底色，墨迹淡淡，适合古文言与慢写。"],
                   ] as const).map(([key, name, short, desc]) => (
                     <button
@@ -1992,8 +2472,22 @@ function SettingsDialog(props: {
 
 /* ------------------------------------------------------------------ 小件 */
 
-function StyleLibraryDialog(props: { onPick: (text: string) => void; onClose: () => void }) {
-  const { onPick, onClose } = props;
+function StyleLibraryDialog(props: {
+  presets: StyleItem[];
+  custom: StyleItem[];
+  activeId: string | null;
+  onApply: (item: StyleItem) => void;
+  onClear: () => void;
+  onPush: (item: StyleItem) => void;
+  onSave: (name: string, text: string) => void;
+  onRemove: (id: string) => void;
+  onManage: () => void;
+  onClose: () => void;
+}) {
+  const { presets, custom, activeId, onApply, onClear, onPush, onSave, onRemove, onManage, onClose } = props;
+  const [drafting, setDrafting] = useState(false);
+  const [name, setName] = useState("");
+  const [text, setText] = useState("");
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -2003,6 +2497,44 @@ function StyleLibraryDialog(props: { onPick: (text: string) => void; onClose: ()
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  const active = [...presets, ...custom].find((item) => item.id === activeId) ?? null;
+
+  const resetDraft = () => {
+    setDrafting(false);
+    setName("");
+    setText("");
+  };
+
+  const submit = () => {
+    if (!text.trim()) return;
+    onSave(name, text);
+    resetDraft();
+  };
+
+  const card = (item: StyleItem, index: number) => (
+    <div key={item.id} className={`jf-style-card${item.id === activeId ? " is-active" : ""}`}>
+      <button className="jf-style-main" type="button" onClick={() => onApply(item)} title="设为本篇语气">
+        <span className="jf-style-index">{String(index + 1).padStart(2, "0")}</span>
+        <span className="jf-style-name">{item.name}</span>
+        {item.line ? <span className="jf-style-line">{item.line}</span> : null}
+        <span className="jf-style-text">{item.text}</span>
+      </button>
+      <div className="jf-style-acts">
+        <button type="button" className="jf-style-act" onClick={() => onApply(item)}>
+          {item.id === activeId ? "正在用" : "设为本篇"}
+        </button>
+        <button type="button" className="jf-style-act" onClick={() => onPush(item)}>
+          放进改写框
+        </button>
+        {item.custom ? (
+          <button type="button" className="jf-style-act jf-style-del" onClick={() => onRemove(item.id)}>
+            删除
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+
   return (
     <div className="jf-modal-mask jf-style-mask" onMouseDown={onClose}>
       <div className="jf-style-dialog" role="dialog" aria-label="风格库" onMouseDown={(event) => event.stopPropagation()}>
@@ -2010,23 +2542,73 @@ function StyleLibraryDialog(props: { onPick: (text: string) => void; onClose: ()
           <div>
             <p className="jf-style-kicker">STYLE LIBRARY</p>
             <h2>风格库</h2>
-            <p>不分析你的文章。挑一条，放进改写框，再改成自己的说法。</p>
+            <p>选一条作为本篇的语气，起草时会照着写；也可以只把提示放进改写框。不读取你的正文。</p>
           </div>
           <button className="jf-icon-btn" type="button" onClick={onClose} title="关闭">
             <GlyphClose size={17} />
           </button>
         </div>
-        <div className="jf-style-grid">
-          {STYLE_PROMPTS.map((item, index) => (
-            <button key={item.title} className="jf-style-card" type="button" onClick={() => onPick(item.text)}>
-              <span className="jf-style-index">{String(index + 1).padStart(2, "0")}</span>
-              <span className="jf-style-name">{item.title}</span>
-              <span className="jf-style-text">{item.text}</span>
-              <span className="jf-style-put">放进改写框 →</span>
+
+        <div className={`jf-style-now${active ? " is-on" : ""}`}>
+          <span className="jf-style-now-label">本篇语气</span>
+          <span className="jf-style-now-name">{active ? active.name : "未设定，按主题自由发挥"}</span>
+          {active ? (
+            <button type="button" className="jf-style-now-clear" onClick={onClear}>
+              取消
             </button>
-          ))}
+          ) : null}
         </div>
-        <p className="jf-style-foot">只给提示，不替你决定风格；也不会自动发送。</p>
+
+        {presets.length ? (
+          <>
+            <p className="jf-style-group">内置</p>
+            <div className="jf-style-grid">{presets.map((item, index) => card(item, index))}</div>
+          </>
+        ) : null}
+
+        <p className="jf-style-group">
+          我的
+          {custom.length === 0 ? <span className="jf-style-group-hint">· 还没有，新建一条试试</span> : null}
+        </p>
+        <div className="jf-style-grid">{custom.map((item, index) => card(item, index))}</div>
+
+        <div className="jf-style-new">
+          {drafting ? (
+            <div className="jf-style-form">
+              <input
+                value={name}
+                maxLength={12}
+                onChange={(event) => setName(event.target.value)}
+                placeholder="名称，例如：我的叙述腔"
+              />
+              <textarea
+                value={text}
+                rows={3}
+                onChange={(event) => setText(event.target.value)}
+                placeholder="用一两句话说清这种语气，例如：句子短，多用名词和动作，几乎不用“很”“非常”，不写总结。"
+              />
+              <div className="jf-style-form-foot">
+                <button type="button" className="jf-ghost" onClick={resetDraft}>
+                  取消
+                </button>
+                <button type="button" className="jf-primary" disabled={!text.trim()} onClick={submit}>
+                  保存并使用
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" className="jf-ghost jf-style-add" onClick={() => setDrafting(true)}>
+              ＋ 新建风格
+            </button>
+          )}
+        </div>
+
+        <p className="jf-style-foot">
+          只给语气，不替你决定写什么；设定只存在本机。
+          <button type="button" className="jf-style-manage" onClick={onManage}>
+            在设置里管理 →
+          </button>
+        </p>
       </div>
     </div>
   );
@@ -2034,7 +2616,7 @@ function StyleLibraryDialog(props: { onPick: (text: string) => void; onClose: ()
 
 function ModeSwitch({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) => void }) {
   return (
-    <div className="jf-switch" role="tablist">
+    <div className="jf-switch jf-switch-three" role="tablist">
       <span className={`jf-switch-thumb jf-switch-thumb-${mode}`} />
       <button
         type="button"
@@ -2053,6 +2635,17 @@ function ModeSwitch({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) => 
         onClick={() => onChange("studio")}
       >
         <span>创作</span>
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={mode === "critique"}
+        aria-label="评：请人给稿子写批语"
+        title="请一位评稿人，给稿子写批语"
+        className={mode === "critique" ? "jf-switch-btn jf-switch-btn-on" : "jf-switch-btn"}
+        onClick={() => onChange("critique")}
+      >
+        <span>评</span>
       </button>
     </div>
   );

@@ -1,23 +1,36 @@
 <!doctype html>
-<html lang="zh-CN" data-jf-theme="warm">
+<html lang="zh-CN" data-jf-theme="sujian">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>笺帆</title>
     <script>
       try {
+        var saved = localStorage.getItem("jianfan.theme");
         document.documentElement.dataset.jfTheme =
-          localStorage.getItem("jianfan.theme") === "night" ? "night" : "warm";
+          ["sujian", "moyan", "night", "star", "ink"].indexOf(saved) >= 0
+            ? saved
+            : saved === "warm"
+              ? "ink"
+              : "sujian";
       } catch (error) {
-        document.documentElement.dataset.jfTheme = "warm";
+        document.documentElement.dataset.jfTheme = "sujian";
       }
     </script>
     <style>
-      html {
-        background: #f8f3e9;
+      html,
+      html[data-jf-theme="sujian"] {
+        background: #f7f6f3;
       }
+      html[data-jf-theme="moyan"] {
+        background: #161613;
+      }
+      html[data-jf-theme="star"],
       html[data-jf-theme="night"] {
         background: #04070d;
+      }
+      html[data-jf-theme="ink"] {
+        background: #f8f3e9;
       }
     </style>
   </head>

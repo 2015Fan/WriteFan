@@ -40,8 +40,8 @@ body {
 }
 
 *::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
 }
 
 *::-webkit-scrollbar-track {
@@ -49,15 +49,15 @@ body {
 }
 
 *::-webkit-scrollbar-thumb {
-  background: rgba(94, 130, 170, 0.28);
-  border: 3px solid transparent;
+  background: rgba(94, 130, 170, 0.13);
+  border: 2px solid transparent;
   background-clip: padding-box;
   border-radius: 999px;
 }
 
 *::-webkit-scrollbar-thumb:hover {
-  background: rgba(56, 189, 248, 0.45);
-  border: 3px solid transparent;
+  background: rgba(94, 130, 170, 0.32);
+  border: 2px solid transparent;
   background-clip: padding-box;
 }
 
@@ -1490,8 +1490,8 @@ button:active:not(:disabled) {
 
 .jf-theme-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
   margin-top: 18px;
 }
 

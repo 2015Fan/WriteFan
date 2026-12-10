@@ -1,0 +1,3361 @@
+/* ==================================================================
+   笺帆 · 素笺 (paper) / 墨砚 (soot)
+   减法主题：纸为底，墨为字，一点朱为印。
+   本层只做三件事：
+     1. 重定义 --rf-* 令牌（纸色、墨色、唯一强调色）；
+     2. 拆掉装饰层（光晕、噪点、发光、弹性过冲、大阴影）；
+     3. 收敛组件（顶栏标签页、首屏排版、卡片发丝线、墨色主按钮）。
+   旧三套主题（夜航 / 星夜 / 水墨）不受影响，仍按原样渲染。
+   ================================================================== */
+
+/* ---------------------------------------------------------------- 令牌 */
+
+html[data-jf-theme="sujian"] {
+  color-scheme: light;
+
+  --rf-bg: #f7f6f3;
+  --rf-bg-top: #f7f6f3;
+  --rf-bg-mid: #f7f6f3;
+  --rf-bg-bottom: #f7f6f3;
+  --rf-paper: #ffffff;
+  --rf-paper-2: #f1efea;
+  --rf-ink: #21201c;
+  --rf-ink-2: #55534c;
+  --rf-muted: #8b887e;
+  --rf-line: rgba(33, 32, 28, 0.1);
+  --rf-line-soft: rgba(33, 32, 28, 0.06);
+
+  --rf-accent: #2e5a6e;
+  --rf-accent-soft: rgba(46, 90, 110, 0.08);
+  --rf-accent-line: rgba(46, 90, 110, 0.35);
+  --rf-ring: rgba(46, 90, 110, 0.45);
+
+  --rf-blue: #2e5a6e;
+  --rf-blue-deep: #24485a;
+  --rf-blue-soft: rgba(46, 90, 110, 0.08);
+  --rf-amber: #b5442c;
+  --rf-red: #b5442c;
+
+  --rf-btn-bg: #21201c;
+  --rf-btn-ink: #fbfaf7;
+  --rf-btn-shadow: none;
+  --rf-card-shadow: 0 1px 2px rgba(20, 18, 12, 0.05);
+  --rf-float-shadow: 0 16px 40px -16px rgba(20, 18, 12, 0.25);
+
+  --rf-glow-warm: transparent;
+  --rf-glow-blue: transparent;
+  --rf-grain-opacity: 0;
+  --rf-grain-blend: normal;
+
+  --rf-serif: "Source Han Serif SC", "Noto Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
+  --rf-sans: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+
+  /* 基础层变量，压住 theme.css 的夜航底色 */
+  --bg: #f7f6f3;
+  --bg-elev: #f7f6f3;
+  --bg-inset: #f1efea;
+  --text: #21201c;
+  --muted: #8b887e;
+  --border: rgba(33, 32, 28, 0.1);
+  --accent: #2e5a6e;
+  --accent-soft: rgba(46, 90, 110, 0.08);
+  --ok: #4a7a5c;
+  --bad: #b5442c;
+  --shadow: 0 16px 40px -16px rgba(20, 18, 12, 0.25);
+  --radius: 6px;
+}
+
+html[data-jf-theme="moyan"] {
+  color-scheme: dark;
+
+  --rf-bg: #161613;
+  --rf-bg-top: #161613;
+  --rf-bg-mid: #161613;
+  --rf-bg-bottom: #161613;
+  --rf-paper: #1e1e1a;
+  --rf-paper-2: #262622;
+  --rf-ink: #e8e6e0;
+  --rf-ink-2: #a6a399;
+  --rf-muted: #757268;
+  --rf-line: rgba(232, 230, 224, 0.1);
+  --rf-line-soft: rgba(232, 230, 224, 0.06);
+
+  --rf-accent: #8fb8ca;
+  --rf-accent-soft: rgba(143, 184, 202, 0.1);
+  --rf-accent-line: rgba(143, 184, 202, 0.38);
+  --rf-ring: rgba(143, 184, 202, 0.5);
+
+  --rf-blue: #8fb8ca;
+  --rf-blue-deep: #5f8b9e;
+  --rf-blue-soft: rgba(143, 184, 202, 0.1);
+  --rf-amber: #c96a50;
+  --rf-red: #c96a50;
+
+  --rf-btn-bg: #e8e6e0;
+  --rf-btn-ink: #161613;
+  --rf-btn-shadow: none;
+  --rf-card-shadow: none;
+  --rf-float-shadow: 0 18px 44px -18px rgba(0, 0, 0, 0.55);
+
+  --rf-glow-warm: transparent;
+  --rf-glow-blue: transparent;
+  --rf-grain-opacity: 0;
+  --rf-grain-blend: normal;
+
+  --rf-serif: "Source Han Serif SC", "Noto Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
+  --rf-sans: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+
+  --bg: #161613;
+  --bg-elev: #161613;
+  --bg-inset: #262622;
+  --text: #e8e6e0;
+  --muted: #757268;
+  --border: rgba(232, 230, 224, 0.1);
+  --accent: #8fb8ca;
+  --accent-soft: rgba(143, 184, 202, 0.1);
+  --ok: #7fa98c;
+  --bad: #c96a50;
+  --shadow: 0 18px 44px -18px rgba(0, 0, 0, 0.55);
+  --radius: 6px;
+}
+
+/* ---------------------------------------------------------------- 基底 */
+
+html[data-jf-theme="sujian"],
+html[data-jf-theme="moyan"] {
+  background: var(--rf-bg);
+}
+
+html[data-jf-theme="sujian"] body,
+html[data-jf-theme="moyan"] body {
+  background: var(--rf-bg);
+  color: var(--rf-ink);
+  font-family: var(--rf-sans);
+}
+
+/* 平贴：一层底色，没有光晕、没有点阵、没有噪点。 */
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-app {
+  background: var(--rf-bg);
+  color: var(--rf-ink);
+  font-family: var(--rf-sans);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-app::before,
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-app::after {
+  display: none;
+  content: none;
+}
+
+/* 全站不发光。 */
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-app,
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-app * {
+  text-shadow: none;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-app *::selection {
+  background: var(--rf-accent-soft);
+  color: var(--rf-ink);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-app button:focus-visible,
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-app [role="button"]:focus-visible {
+  outline: 2px solid var(--rf-ring);
+  outline-offset: 2px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-app ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-app ::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--rf-ink) 14%, transparent);
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-app ::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--rf-ink) 24%, transparent);
+  background-clip: padding-box;
+}
+
+/* ---------------------------------------------------------------- 顶栏 */
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-top {
+  position: relative;
+  height: 48px;
+  gap: 16px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--rf-line-soft);
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-brand {
+  min-width: 168px;
+  gap: 10px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-brand-seal {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 0;
+  border-radius: 4px;
+  background: var(--rf-amber);
+  color: #fbf6ec;
+  font-family: var(--rf-serif);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  box-shadow: none;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-brand-name {
+  color: var(--rf-ink);
+  font-family: var(--rf-serif);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-brand-en {
+  color: var(--rf-muted);
+  font-family: var(--rf-sans);
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  transform: none;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-brand svg {
+  color: var(--rf-accent);
+}
+
+/* 模式切换：两个文字标签，一条下划线。 */
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-switch {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  height: 100%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: stretch;
+  gap: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-switch-thumb {
+  display: none;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-switch-btn {
+  position: relative;
+  width: auto;
+  height: 100%;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--rf-muted);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  transition: color 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-switch-btn::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--rf-accent);
+  transform: scaleX(0);
+  transform-origin: 50% 50%;
+  transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-switch-btn-on {
+  color: var(--rf-ink);
+  font-weight: 600;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-switch-btn-on::after {
+  transform: scaleX(1);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-switch-btn svg {
+  opacity: 0.75;
+  filter: none;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-top-right {
+  gap: 4px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-status {
+  height: 26px;
+  gap: 7px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--rf-muted);
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-status:hover {
+  border: 0;
+  background: var(--rf-paper-2);
+  color: var(--rf-ink-2);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-dot {
+  width: 6px;
+  height: 6px;
+  background: var(--rf-muted);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-dot-on {
+  background: var(--ok);
+  box-shadow: none;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-icon-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  color: var(--rf-muted);
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-icon-btn:hover {
+  background: var(--rf-paper-2);
+  color: var(--rf-ink);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-icon-btn:disabled {
+  opacity: 0.4;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-logo-mark {
+  filter: none;
+}
+
+/* ---------------------------------------------------------------- 左栏 */
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-side {
+  border-right: 1px solid var(--rf-line-soft);
+  background: transparent;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-side-head {
+  height: 44px;
+  padding: 0 14px;
+  color: var(--rf-muted);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-side-list {
+  padding: 4px 8px 8px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-side-item {
+  gap: 5px;
+  padding: 10px 10px;
+  margin-bottom: 1px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  transition: background-color 160ms ease;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-side-item:hover {
+  background: var(--rf-paper-2);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-side-item-active {
+  background: var(--rf-paper-2);
+  border: 0;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-side-item-title {
+  color: var(--rf-ink-2);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-side-item-active .jf-side-item-title {
+  color: var(--rf-ink);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-side-item-meta {
+  color: var(--rf-muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-side-empty {
+  margin: 12px 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--rf-muted);
+  font-size: 12px;
+  line-height: 1.75;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-side-foot {
+  height: 32px;
+  padding: 0 14px;
+  border-top: 1px solid var(--rf-line-soft);
+  color: var(--rf-muted);
+  font-size: 11px;
+}
+
+/* ---------------------------------------------------------------- 中栏 */
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-main {
+  background: transparent;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-pane {
+  animation: jf-paper-in 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@keyframes jf-paper-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------------------------------------------------------------- 首页 */
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-hero-art {
+  display: none;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-hero {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: calc(100vh - 48px);
+  padding: 56px 48px 88px;
+  overflow: visible;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-hero-copy {
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: 100%;
+  max-width: 620px;
+  min-width: 0;
+  margin: 0 auto;
+  padding: 0;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-hero-eyebrow {
+  display: block;
+  height: auto;
+  margin: 0 0 14px;
+  padding: 0;
+  color: var(--rf-muted);
+  font-family: var(--rf-sans);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: none;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-hero-eyebrow-rule {
+  display: none;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-hero h1 {
+  margin: 0 0 14px;
+  color: var(--rf-ink);
+  font-family: var(--rf-serif);
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1.32;
+  letter-spacing: 0.02em;
+  background: none;
+  -webkit-text-fill-color: currentColor;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-hero-sub {
+  margin: 0 0 34px;
+  color: var(--rf-ink-2);
+  font-family: var(--rf-sans);
+  font-size: 14px;
+  line-height: 1.75;
+  letter-spacing: 0;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-hero-box {
+  width: min(620px, 100%);
+  margin-top: 0;
+  padding: 18px 20px 14px;
+  border: 1px solid var(--rf-line);
+  border-radius: 10px;
+  background: var(--rf-paper);
+  box-shadow: var(--rf-card-shadow);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-hero-box:focus-within {
+  border-color: var(--rf-accent-line);
+  box-shadow: var(--rf-card-shadow), 0 0 0 3px var(--rf-accent-soft);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-hero-box textarea {
+  min-height: 86px;
+  padding: 0;
+  color: var(--rf-ink);
+  font-family: var(--rf-serif);
+  font-size: 16.5px;
+  line-height: 1.85;
+  letter-spacing: 0.01em;
+  caret-color: var(--rf-accent);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-hero-box textarea::placeholder {
+  color: color-mix(in srgb, var(--rf-muted) 78%, transparent);
+  font-family: var(--rf-serif);
+  font-size: 15px;
+  letter-spacing: 0.02em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-hero-foot {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rf-line-soft);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-kbd {
+  color: var(--rf-muted);
+  font-family: var(--rf-sans);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-examples {
+  gap: 8px 26px;
+  margin-top: 26px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-example {
+  gap: 0;
+  padding: 3px 0;
+  color: var(--rf-ink-2);
+  font-family: var(--rf-sans);
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-example::before {
+  content: none;
+  display: none;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-example-index {
+  display: none;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-example:hover {
+  color: var(--rf-ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--rf-line);
+  text-underline-offset: 5px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-hero-note {
+  display: block;
+  margin: 44px 0 0;
+  color: var(--rf-muted);
+  font-family: var(--rf-sans);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-hero-note::before {
+  display: none;
+  content: none;
+}
+
+/* ---------------------------------------------------------------- 按钮 */
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 0;
+  height: 32px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--rf-btn-bg);
+  color: var(--rf-btn-ink);
+  font-family: var(--rf-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-indent: 0;
+  box-shadow: none;
+  transition: background-color 160ms ease, opacity 160ms ease, color 160ms ease;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-primary:hover:not(:disabled) {
+  transform: none;
+  background: color-mix(in srgb, var(--rf-btn-bg) 86%, var(--rf-bg));
+  box-shadow: none;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-primary:active:not(:disabled) {
+  transform: none;
+  background: color-mix(in srgb, var(--rf-btn-bg) 78%, var(--rf-bg));
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-primary:disabled {
+  border: 1px solid var(--rf-line);
+  background: transparent;
+  color: var(--rf-muted);
+  opacity: 1;
+  box-shadow: none;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-ghost {
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--rf-line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--rf-ink-2);
+  font-family: var(--rf-sans);
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+  transition: border-color 160ms ease, color 160ms ease, background-color 160ms ease;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-ghost:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--rf-ink) 28%, transparent);
+  background: transparent;
+  color: var(--rf-ink);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-ghost:disabled {
+  opacity: 0.45;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-text-btn {
+  color: var(--rf-accent);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-danger {
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--rf-line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--rf-ink-2);
+  font-size: 12.5px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-danger:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--rf-amber) 45%, transparent);
+  color: var(--rf-amber);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-danger-solid {
+  border-color: transparent;
+  background: var(--rf-amber);
+  color: #fbf6ec;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-small {
+  height: 28px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+/* ---------------------------------------------------------------- 对话 */
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-thread {
+  max-width: 760px;
+  padding: 34px 28px 72px;
+  gap: 20px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-avatar {
+  flex: 0 0 26px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--rf-paper-2);
+  color: var(--rf-ink-2);
+  font-family: var(--rf-serif);
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: none;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-bubble {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-bubble-user {
+  max-width: 560px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--rf-paper-2);
+  color: var(--rf-ink);
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-bubble-quiet {
+  border: 0;
+  background: transparent;
+  color: var(--rf-muted);
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-bubble-wide,
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-bubble-draft {
+  width: 100%;
+  padding: 24px 26px;
+  border: 1px solid var(--rf-line);
+  border-radius: 10px;
+  background: var(--rf-paper);
+  box-shadow: var(--rf-card-shadow);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-bubble-draft {
+  padding: 30px 34px 26px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-bubble-draft .jf-draft {
+  padding: 0;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-draft-head {
+  margin-bottom: 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--rf-line-soft);
+  color: var(--rf-ink-2);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-draft-head > span:first-child {
+  color: var(--rf-ink-2);
+  font-weight: 600;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-draft-head .jf-muted {
+  color: var(--rf-muted);
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-card-tag {
+  display: inline-block;
+  height: auto;
+  margin: 0 0 10px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--rf-muted);
+  font-family: var(--rf-sans);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: none;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-card-main {
+  color: var(--rf-ink);
+  font-size: 14.5px;
+  line-height: 1.8;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-assume span {
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: var(--rf-paper-2);
+  color: var(--rf-muted);
+  font-size: 11.5px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-flow-note {
+  margin-top: 12px;
+  padding-left: 0;
+  border-left: 0;
+  color: var(--rf-muted);
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+  line-height: 1.7;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-flow-note::before {
+  content: "";
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--rf-ok);
+  vertical-align: middle;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-ask-head {
+  margin-top: 0;
+  margin-bottom: 4px;
+  color: var(--rf-ink);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-qcard {
+  margin-top: 14px;
+  padding: 14px 0 0;
+  border: 0;
+  border-top: 1px solid var(--rf-line-soft);
+  border-radius: 0;
+  background: transparent;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-qcard-q {
+  color: var(--rf-ink);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.6;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-qcard-hint {
+  margin-top: 5px;
+  color: var(--rf-muted);
+  font-size: 11.5px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-chips {
+  gap: 8px;
+  margin-top: 12px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-chip {
+  padding: 6px 12px;
+  border: 1px solid var(--rf-line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--rf-ink-2);
+  font-size: 12.5px;
+  transition: border-color 160ms ease, color 160ms ease, background-color 160ms ease;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-chip:hover {
+  border-color: var(--rf-accent-line);
+  color: var(--rf-ink);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-chip-on {
+  border-color: var(--rf-accent-line);
+  background: var(--rf-accent-soft);
+  color: var(--rf-accent);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-qcard-input,
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-outline {
+  border: 1px solid var(--rf-line);
+  border-radius: 6px;
+  background: var(--rf-paper);
+  color: var(--rf-ink);
+  caret-color: var(--rf-accent);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-qcard-input:focus,
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-outline:focus {
+  border-color: var(--rf-accent-line);
+  box-shadow: 0 0 0 3px var(--rf-accent-soft);
+  outline: none;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-outline {
+  padding: 16px 18px;
+  font-size: 14px;
+  line-height: 1.9;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-actions {
+  gap: 8px;
+  margin-top: 16px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-qa-line {
+  margin: 7px 0;
+  color: var(--rf-muted);
+  font-size: 13px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-qa-line b {
+  color: var(--rf-ink);
+  font-weight: 500;
+}
+
+/* 成稿正文：纸上的字 */
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-draft {
+  color: var(--rf-ink);
+  font-size: 16px;
+  line-height: 1.85;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-md-h1 {
+  margin: 0 0 18px;
+  color: var(--rf-ink);
+  font-family: var(--rf-serif);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: 0.02em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-md-h1::after {
+  content: none;
+  display: none;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-md-h2 {
+  margin: 22px 0 8px;
+  color: var(--rf-ink);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-md-h3 {
+  margin: 16px 0 6px;
+  color: var(--rf-ink-2);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-md-p {
+  margin: 0 0 12px;
+  font-size: 16px;
+  line-height: 1.85;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-caret {
+  width: 1px;
+  background: var(--rf-accent);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-typing {
+  width: 5px;
+  height: 5px;
+  background: var(--rf-amber);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-flag-summary {
+  padding: 12px 0;
+  border: 0;
+  border-top: 1px solid var(--rf-line-soft);
+  border-radius: 0;
+  background: transparent;
+  color: var(--rf-ink-2);
+  font-size: 12px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-flag-summary:hover {
+  color: var(--rf-ink);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-flag {
+  border: 1px solid var(--rf-line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--rf-ink-2);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-flag-on {
+  border-color: var(--rf-accent-line);
+  background: var(--rf-accent-soft);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-flag em {
+  color: var(--rf-muted);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-flag-hit {
+  padding: 0 2px;
+  border-radius: 2px;
+  background: var(--rf-accent-soft);
+  color: var(--rf-ink);
+  box-shadow: inset 0 -1px 0 var(--rf-accent-line);
+}
+
+/* 写作进度条：一根 1px 线，2px 墨色在走 */
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-runbar {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 12px 28px 13px;
+  transform: none;
+  border: 0;
+  border-top: 1px solid var(--rf-line);
+  border-radius: 0;
+  background: var(--rf-paper);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-runbar-copy {
+  color: var(--rf-ink-2);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-runbar-copy strong {
+  color: var(--rf-ink);
+  font-weight: 500;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-runbar-copy .jf-muted {
+  display: inline;
+  margin: 0;
+  color: var(--rf-muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-runbar-dot {
+  width: 6px;
+  height: 6px;
+  background: var(--rf-muted);
+  box-shadow: none;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-runbar-dot-live {
+  background: var(--rf-amber);
+  box-shadow: none;
+  animation: jf-seal-breath 1.6s ease-in-out infinite;
+}
+
+@keyframes jf-seal-breath {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-runbar-track {
+  height: 2px;
+  border-radius: 0;
+  background: var(--rf-line-soft);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-runbar-track span {
+  height: 2px;
+  background: var(--rf-accent);
+  box-shadow: none;
+}
+
+/* 提问页的输入卡（空白起聊） */
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-talk {
+  width: min(620px, 100%);
+  margin-top: 6vh;
+  gap: 22px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-talk-kicker {
+  margin: 0 0 8px;
+  color: var(--rf-muted);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-talk-head h2 {
+  margin: 0 0 8px;
+  color: var(--rf-ink);
+  font-family: var(--rf-serif);
+  font-size: 27px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.35;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-talk-sub {
+  color: var(--rf-ink-2);
+  font-family: var(--rf-sans);
+  font-size: 13px;
+  line-height: 1.85;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-talk-box {
+  padding: 16px 18px 12px;
+  border: 1px solid var(--rf-line);
+  border-radius: 10px;
+  background: var(--rf-paper);
+  box-shadow: var(--rf-card-shadow);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-talk-box:focus-within {
+  border-color: var(--rf-accent-line);
+  box-shadow: var(--rf-card-shadow), 0 0 0 3px var(--rf-accent-soft);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-talk-box textarea {
+  min-height: 80px;
+  color: var(--rf-ink);
+  font-family: var(--rf-serif);
+  font-size: 16px;
+  line-height: 1.85;
+  caret-color: var(--rf-accent);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-talk-box textarea::placeholder {
+  color: color-mix(in srgb, var(--rf-muted) 78%, transparent);
+  font-family: var(--rf-serif);
+  font-size: 14.5px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-talk-foot {
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rf-line-soft);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-talk-examples .jf-example {
+  color: var(--rf-ink-2);
+  font-size: 12px;
+}
+
+/* ---------------------------------------------------------------- 创作 */
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-studio-frame,
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-studio-empty-art,
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-editor-art,
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-editor-frame {
+  display: none;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-studio-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px;
+  background: none;
+  overflow: visible;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-studio-card {
+  position: relative;
+  z-index: 2;
+  width: min(380px, 100%);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  text-align: left;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-studio-art {
+  display: block;
+  margin: 0 auto 20px;
+  color: var(--rf-muted);
+  opacity: 0.5;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-studio-eyebrow {
+  display: block;
+  margin-bottom: 10px;
+  color: var(--rf-muted);
+  font-size: 10.5px;
+  letter-spacing: 0.18em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-studio-card h2 {
+  margin: 0 0 10px;
+  color: var(--rf-ink);
+  font-family: var(--rf-serif);
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-studio-card p {
+  margin: 0 0 22px;
+  color: var(--rf-ink-2);
+  font-size: 13px;
+  line-height: 1.85;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-muted {
+  color: var(--rf-muted);
+  font-size: 11.5px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-studio-card .jf-muted {
+  display: block;
+  margin-top: 12px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-editor {
+  background: var(--rf-paper);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-editor-head {
+  height: 48px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--rf-line-soft);
+  background: var(--rf-paper);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-editor-title {
+  gap: 12px;
+  color: var(--rf-ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-editor-title .jf-muted {
+  font-weight: 400;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-editor-status {
+  color: var(--rf-muted);
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-editor-body {
+  background: var(--rf-paper);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-editor-area {
+  padding: 40px max(48px, calc((100% - 760px) / 2)) 120px;
+  background: var(--rf-paper);
+  color: var(--rf-ink);
+  caret-color: var(--rf-accent);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-editor-area::selection {
+  background: var(--rf-accent-soft);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-editor-foot {
+  height: 32px;
+  padding: 0 24px;
+  border-top: 1px solid var(--rf-line-soft);
+  background: var(--rf-paper);
+  color: var(--rf-muted);
+  font-size: 11px;
+}
+
+/* 选区气泡 */
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-selbar {
+  gap: 0;
+  padding: 3px;
+  border: 1px solid var(--rf-line);
+  border-radius: 8px;
+  background: var(--rf-paper);
+  box-shadow: var(--rf-float-shadow);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-selbar button {
+  padding: 5px 9px;
+  border-radius: 5px;
+  color: var(--rf-ink-2);
+  font-size: 12.5px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-selbar button:hover {
+  background: var(--rf-paper-2);
+  color: var(--rf-ink);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-selbar-sep {
+  height: 13px;
+  margin: 0 4px;
+  background: var(--rf-line);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-selbar-go {
+  color: var(--rf-accent) !important;
+  font-weight: 600;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-selbar-input {
+  color: var(--rf-ink);
+  font-size: 12.5px;
+}
+
+/* AI 改写卡 */
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-ai-card {
+  width: 440px;
+  border: 1px solid var(--rf-line);
+  border-radius: 10px;
+  background: var(--rf-paper);
+  box-shadow: var(--rf-float-shadow);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-ai-card-head {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--rf-line-soft);
+  background: transparent;
+  color: var(--rf-ink);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-ai-preview {
+  color: var(--rf-ink);
+  font-size: 13.5px;
+  line-height: 1.8;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-ai-card-foot {
+  padding: 10px 14px;
+  border-top: 1px solid var(--rf-line-soft);
+  color: var(--rf-muted);
+  font-size: 11.5px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-ai-close {
+  color: var(--rf-muted);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-ai-dots {
+  border-color: var(--rf-line);
+  border-top-color: var(--rf-accent);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-ai-error {
+  color: var(--rf-amber);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-undo-chip {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--rf-ink);
+  color: var(--rf-bg);
+  font-size: 12px;
+  box-shadow: var(--rf-float-shadow);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-undo-chip button {
+  color: color-mix(in srgb, var(--rf-accent) 70%, var(--rf-bg));
+}
+
+/* 右栏改写面板 */
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-right {
+  border-left: 1px solid var(--rf-line-soft);
+  background: transparent;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-chat-head {
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid var(--rf-line-soft);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-chat-title {
+  color: var(--rf-ink);
+  font-family: var(--rf-serif);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-chat-kicker {
+  color: var(--rf-muted);
+  font-size: 9.5px;
+  letter-spacing: 0.18em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-chat-model {
+  color: var(--rf-muted);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-chat-label {
+  color: var(--rf-muted);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-chat-empty {
+  color: var(--rf-muted);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-chat-thread {
+  gap: 18px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-chat-user {
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: var(--rf-paper-2);
+  color: var(--rf-ink);
+  font-size: 13.5px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-chat-ai {
+  color: var(--rf-ink-2);
+  font-size: 13.5px;
+  line-height: 1.8;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-chat-result {
+  border: 1px solid var(--rf-line);
+  border-radius: 8px;
+  background: var(--rf-paper);
+  color: var(--rf-ink);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-chat-compose {
+  border: 1px solid var(--rf-line);
+  border-radius: 10px;
+  background: var(--rf-paper);
+  box-shadow: none;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-chat-compose:focus-within {
+  border-color: var(--rf-accent-line);
+  box-shadow: 0 0 0 3px var(--rf-accent-soft);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-chat-input {
+  color: var(--rf-ink);
+  caret-color: var(--rf-accent);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-chat-empty-mark {
+  color: var(--rf-line);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-chat-scope {
+  padding: 10px 12px;
+  border: 1px solid var(--rf-line);
+  border-radius: 6px;
+  background: transparent;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-chat-scope-label {
+  color: var(--rf-muted);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-chat-scope-title {
+  color: var(--rf-ink);
+  font-size: 11.5px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-chat-scope-preview {
+  color: var(--rf-muted);
+  font-family: var(--rf-serif);
+  font-size: 10.5px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-chat-scope-hint {
+  color: var(--rf-muted);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-chat-scope-action {
+  color: var(--rf-accent);
+  font-size: 10px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-chat-quick button,
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-chat-quick .jf-chip {
+  border: 1px solid var(--rf-line);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--rf-ink-2);
+  font-size: 11px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-chat-send {
+  height: 28px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--rf-btn-bg);
+  color: var(--rf-btn-ink);
+  font-family: var(--rf-sans);
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  box-shadow: none;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-chat-send:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--rf-btn-bg) 86%, var(--rf-bg));
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-chat-send:disabled {
+  border-color: var(--rf-line);
+  background: transparent;
+  color: var(--rf-muted);
+  opacity: 1;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-chat-compose-foot {
+  border-top: 1px solid var(--rf-line-soft);
+}
+
+/* ---------------------------------------------------------------- 设置 */
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-modal-mask {
+  background: rgba(20, 18, 12, 0.35);
+  backdrop-filter: none;
+}
+
+html[data-jf-theme="moyan"] #root .jf-modal-mask {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-modal {
+  width: min(720px, calc(100vw - 64px));
+  border: 1px solid var(--rf-line);
+  border-radius: 12px;
+  background: var(--rf-paper);
+  box-shadow: var(--rf-float-shadow);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-modal-head {
+  height: 48px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--rf-line-soft);
+  color: var(--rf-ink);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-settings {
+  grid-template-columns: 152px minmax(0, 1fr);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-settings-nav {
+  padding: 12px 10px;
+  border-right: 1px solid var(--rf-line-soft);
+  background: transparent;
+  gap: 1px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-nav-item {
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--rf-muted);
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-nav-item:hover {
+  background: var(--rf-paper-2);
+  color: var(--rf-ink);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-nav-item-on {
+  border: 0;
+  background: var(--rf-paper-2);
+  color: var(--rf-ink);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-nav-item-on::before {
+  display: none;
+  content: none;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-settings-body {
+  padding: 22px 24px 28px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-form label {
+  gap: 6px;
+  color: var(--rf-muted);
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-form input,
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-form select {
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--rf-line);
+  border-radius: 6px;
+  background: var(--rf-paper);
+  color: var(--rf-ink);
+  font-size: 12.5px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-form input:focus,
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-form select:focus {
+  border-color: var(--rf-accent-line);
+  box-shadow: 0 0 0 3px var(--rf-accent-soft);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-conn-list {
+  border-right: 1px solid var(--rf-line-soft);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-conn-item {
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-conn-item:hover {
+  background: var(--rf-paper-2);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-conn-item-on {
+  border: 0;
+  background: var(--rf-paper-2);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-conn-name {
+  color: var(--rf-ink);
+  font-size: 12.5px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-conn-model {
+  color: var(--rf-muted);
+  font-size: 11px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-conn-new {
+  border: 1px dashed var(--rf-line);
+  color: var(--rf-accent);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-badge {
+  padding: 0 6px;
+  border: 1px solid color-mix(in srgb, var(--rf-ok) 45%, transparent);
+  color: var(--rf-ok);
+  font-size: 10px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-steps {
+  border: 1px solid var(--rf-line);
+  border-radius: 6px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-step {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--rf-line-soft);
+  font-size: 11.5px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-step-detail {
+  color: var(--rf-muted);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-about-name {
+  color: var(--rf-ink);
+  font-family: var(--rf-serif);
+  font-size: 16px;
+  letter-spacing: 0.04em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-about span,
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-about-fine {
+  color: var(--rf-muted);
+}
+
+/* 主题选择：小卡 + 纸色预览 */
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-theme-title {
+  color: var(--rf-ink);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-theme-sub {
+  color: var(--rf-muted);
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-theme-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-theme-card {
+  gap: 0;
+  padding: 8px;
+  border: 1px solid var(--rf-line);
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-theme-card:hover {
+  border-color: color-mix(in srgb, var(--rf-ink) 22%, transparent);
+  background: var(--rf-paper-2);
+  transform: none;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-theme-card-on {
+  border-color: var(--rf-accent-line);
+  background: var(--rf-paper-2);
+  box-shadow: 0 0 0 1px var(--rf-accent-line) inset;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-theme-preview {
+  position: relative;
+  display: block;
+  height: 64px;
+  margin-bottom: 9px;
+  border: 1px solid var(--rf-line);
+  border-radius: 5px;
+  overflow: hidden;
+  box-shadow: none;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-theme-preview .jf-theme-preview-paper {
+  position: absolute;
+  inset: 22px 9px 9px 32%;
+  border-radius: 3px;
+  box-shadow: none;
+}
+
+/* 素笺：暖白纸 + 一条浅栏线 */
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-theme-preview-sujian {
+  background: #f7f6f3;
+  border-color: rgba(33, 32, 28, 0.12);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-theme-preview-sujian::before {
+  background: #f7f6f3;
+  border-bottom-color: rgba(33, 32, 28, 0.08);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-theme-preview-sujian::after {
+  background: #f1efea;
+  border-right-color: rgba(33, 32, 28, 0.06);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-theme-preview-sujian .jf-theme-preview-paper {
+  background: #ffffff;
+}
+
+/* 墨砚：暖黑 + 纸色块 */
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-theme-preview-moyan {
+  background: #161613;
+  border-color: rgba(232, 230, 224, 0.14);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-theme-preview-moyan::before {
+  background: #161613;
+  border-bottom-color: rgba(232, 230, 224, 0.1);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-theme-preview-moyan::after {
+  background: #1b1b18;
+  border-right-color: rgba(232, 230, 224, 0.07);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-theme-preview-moyan .jf-theme-preview-paper {
+  background: #1e1e1a;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-theme-card-head {
+  gap: 6px;
+  margin-bottom: 2px;
+  color: var(--rf-ink);
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-theme-card-head em {
+  padding: 0 5px;
+  border-radius: 3px;
+  background: var(--rf-accent-soft);
+  color: var(--rf-accent);
+  font-size: 9.5px;
+  font-style: normal;
+  letter-spacing: 0.06em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-theme-card-short,
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-theme-card-desc {
+  color: var(--rf-muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-theme-card-desc {
+  display: none;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-type-panel {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--rf-line-soft);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-type-label,
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-type-head span,
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-type-value {
+  color: var(--rf-muted);
+  font-size: 11.5px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-type-seg {
+  border: 1px solid var(--rf-line);
+  border-radius: 6px;
+  background: transparent;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-type-seg-btn {
+  border: 0;
+  background: transparent;
+  color: var(--rf-muted);
+  font-size: 12px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-type-seg-btn:hover {
+  background: transparent;
+  color: var(--rf-ink);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-type-seg-btn-on {
+  border: 0;
+  background: var(--rf-ink);
+  color: var(--rf-paper);
+  box-shadow: none;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-type-row input[type="range"] {
+  accent-color: var(--rf-accent);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-type-foot {
+  color: var(--rf-muted);
+  font-size: 11px;
+}
+
+/* 风格库 */
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-mask {
+  background: rgba(20, 18, 12, 0.35);
+  backdrop-filter: none;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-dialog {
+  border: 1px solid var(--rf-line);
+  border-radius: 12px;
+  background: var(--rf-paper);
+  box-shadow: var(--rf-float-shadow);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-kicker,
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-index {
+  color: var(--rf-muted);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-name {
+  color: var(--rf-ink);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-card {
+  border: 1px solid var(--rf-line);
+  border-radius: 8px;
+  background: transparent;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-card:hover {
+  border-color: color-mix(in srgb, var(--rf-ink) 22%, transparent);
+  background: var(--rf-paper-2);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-card-on {
+  border-color: var(--rf-accent-line);
+  background: var(--rf-accent-soft);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-text {
+  color: var(--rf-ink-2);
+  font-size: 12.5px;
+  line-height: 1.8;
+}
+
+/* 二次确认 */
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-confirm-mask {
+  background: rgba(20, 18, 12, 0.35);
+  backdrop-filter: none;
+}
+
+html[data-jf-theme="moyan"] #root .jf-confirm-mask {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-confirm-card {
+  border: 1px solid var(--rf-line);
+  border-radius: 12px;
+  background: var(--rf-paper);
+  box-shadow: var(--rf-float-shadow);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-confirm-kicker {
+  color: var(--rf-muted);
+  font-size: 10.5px;
+  letter-spacing: 0.18em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-confirm-title {
+  color: var(--rf-ink);
+  font-family: var(--rf-serif);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-confirm-text {
+  color: var(--rf-ink-2);
+  font-size: 12.5px;
+  line-height: 1.8;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-delete-warning {
+  color: var(--rf-amber);
+  font-size: 12px;
+}
+
+/* toast */
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-toast {
+  padding: 10px 14px;
+  border: 1px solid var(--rf-line);
+  border-radius: 8px;
+  background: var(--rf-paper);
+  color: var(--rf-ink);
+  box-shadow: var(--rf-float-shadow);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-toast-ok {
+  border-color: color-mix(in srgb, var(--rf-ok) 40%, transparent);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-toast-error {
+  border-color: color-mix(in srgb, var(--rf-amber) 40%, transparent);
+}
+
+/* ---------------------------------------------------------------- 自适应 */
+
+@media (max-width: 900px) {
+  html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-hero {
+    padding: 40px 28px 64px;
+  }
+
+  html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-thread {
+    padding: 26px 20px 64px;
+  }
+
+  html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-bubble-wide,
+  html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-bubble-draft {
+    padding: 22px 20px;
+  }
+}
+
+@media (max-width: 680px) {
+  html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-brand-en {
+    display: none;
+  }
+
+  html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-switch {
+    gap: 18px;
+  }
+
+  html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-hero h1 {
+    font-size: 28px;
+  }
+}
+
+/* 动效：尊重系统设置 */
+@media (prefers-reduced-motion: reduce) {
+  html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-app *,
+  html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-app *::before,
+  html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-app *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* ---------------------------------------------------------------- 主题缩略（不受当前主题限制） */
+
+.jf-theme-preview-sujian {
+  background: #f7f6f3;
+}
+
+.jf-theme-preview-sujian .jf-theme-preview-paper {
+  background: #ffffff;
+}
+
+.jf-theme-preview-moyan {
+  background: #161613;
+}
+
+.jf-theme-preview-moyan .jf-theme-preview-paper {
+  background: #1e1e1a;
+}/* 生成中：列表顶部的只读占位行 */
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-side-item-drafting {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  cursor: default;
+  background: transparent;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-side-item-drafting .jf-side-item-title {
+  color: var(--rf-muted);
+  font-size: 12.5px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-side-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--rf-amber);
+  animation: jf-seal-breath 1.6s ease-in-out infinite;
+}
+
+/* ============================================================
+   实写修正 · 用真实成稿跑过一遍之后改的三处
+   1 小节标题的蓝色竖条 → 淡墨线（蓝是界面色，不该进正文）
+   2 连续回应只留第一枚印章（三枚方块连排，吵）
+   3 假设不做胶囊 → 细线注脚（长句塞进胶囊，像标签乱贴）
+   ============================================================ */
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-md-h2 {
+  border-left: 2px solid color-mix(in srgb, var(--rf-ink) 16%, transparent);
+  padding-left: 12px;
+  color: var(--rf-ink);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-thread .jf-turn + .jf-turn > .jf-avatar {
+  visibility: hidden;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-assume {
+  gap: 0;
+  background: transparent;
+  border: 0;
+  border-left: 1px solid var(--rf-line);
+  border-radius: 0;
+  padding: 3px 0 3px 10px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-assume span {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: var(--rf-muted);
+  font-size: 12.5px;
+  line-height: 1.8;
+}
+
+/* ============================================================
+   风格库 v2 · 从「只看」变成「本篇口径 + 可自建」
+   ============================================================ */
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-dialog {
+  width: min(880px, 92vw);
+  max-height: min(86vh, 760px);
+  overflow-y: auto;
+  padding: 26px 28px 20px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-head h2 {
+  margin: 4px 0 6px;
+  font-size: 21px;
+  letter-spacing: 0.04em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-head p {
+  color: var(--rf-muted);
+  font-size: 12.5px;
+  line-height: 1.75;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-now {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0 4px;
+  padding: 9px 12px;
+  border: 1px solid var(--rf-line);
+  border-radius: 8px;
+  background: transparent;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-now.is-on {
+  border-color: color-mix(in srgb, var(--rf-red) 28%, transparent);
+  background: color-mix(in srgb, var(--rf-red) 5%, transparent);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-now-label {
+  flex: none;
+  color: var(--rf-muted);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-now-name {
+  flex: 1;
+  min-width: 0;
+  color: var(--rf-ink);
+  font-size: 13px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-now-clear {
+  flex: none;
+  border: 0;
+  background: none;
+  color: var(--rf-muted);
+  font-size: 12px;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-now-clear:hover {
+  color: var(--rf-red);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-group {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 22px 0 10px;
+  color: var(--rf-muted);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-group-hint {
+  letter-spacing: 0.02em;
+  font-size: 12px;
+  color: var(--rf-muted);
+  opacity: 0.85;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-card.is-active {
+  border-color: color-mix(in srgb, var(--rf-red) 34%, transparent);
+  background: color-mix(in srgb, var(--rf-red) 4%, transparent);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  width: 100%;
+  padding: 14px 14px 10px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-acts {
+  display: flex;
+  gap: 2px;
+  padding: 0 8px 8px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-act {
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  padding: 4px 8px;
+  color: var(--rf-ink-2);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-act:hover {
+  background: var(--rf-paper-2);
+  color: var(--rf-ink);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-act.jf-style-del:hover {
+  color: var(--rf-red);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-new {
+  margin-top: 12px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-add {
+  width: 100%;
+  justify-content: center;
+  border-style: dashed;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--rf-line);
+  border-radius: 8px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-form input,
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-form textarea {
+  border: 1px solid var(--rf-line);
+  border-radius: 6px;
+  background: var(--rf-paper);
+  color: var(--rf-ink);
+  padding: 9px 11px;
+  font-size: 13px;
+  font-family: inherit;
+  line-height: 1.7;
+  resize: vertical;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-form input:focus,
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-form textarea:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--rf-ink) 30%, transparent);
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-form-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-foot {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rf-line-soft);
+  color: var(--rf-muted);
+  font-size: 11.5px;
+}
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-styles-btn .jf-style-dot {
+  width: 5px;
+  height: 5px;
+  margin-left: 5px;
+  border-radius: 50%;
+  background: var(--rf-red);
+  display: inline-block;
+  vertical-align: middle;
+}
+
+@media (max-width: 860px) {
+  html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-style-grid {
+    grid-template-columns: 1fr;
+  }
+}
+/* ============================================================
+   风格卡结构重置 · 卡片改成「外层 div + 内部按钮」后，
+   旧主题（夜航/星野/水墨）仍会往卡片上加内边距，这里统一收一下。
+   无主题前缀：对所有主题生效；素笺/墨砚的设计值在下方更高特异性规则里。
+   ============================================================ */
+#root .jf-style-card {
+  padding: 0;
+  gap: 0;
+  min-height: 0;
+  overflow: hidden;
+  align-items: stretch;
+  cursor: default;
+}
+
+#root .jf-style-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  width: 100%;
+  padding: 14px 14px 10px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+#root .jf-style-acts {
+  display: flex;
+  gap: 2px;
+  padding: 0 8px 8px;
+}
+
+#root .jf-style-act {
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  padding: 4px 8px;
+  color: inherit;
+  font-size: 11.5px;
+  opacity: 0.82;
+  cursor: pointer;
+}
+
+#root .jf-style-act:hover {
+  opacity: 1;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+/* 风格库其余部件的基础样式（旧主题没有这些类，先给一套克制的默认值） */
+#root .jf-style-dialog {
+  width: min(880px, 92vw);
+  max-height: min(86vh, 760px);
+  overflow-y: auto;
+}
+
+#root .jf-style-now {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0 4px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+#root .jf-style-now-label {
+  flex: none;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+}
+
+#root .jf-style-now-name {
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
+  font-size: 13px;
+}
+
+#root .jf-style-now-clear {
+  flex: none;
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+#root .jf-style-now-clear:hover {
+  color: var(--text);
+}
+
+#root .jf-style-group {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 20px 0 10px;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+}
+
+#root .jf-style-group-hint {
+  letter-spacing: 0.02em;
+  font-size: 12px;
+}
+
+#root .jf-style-new {
+  margin-top: 12px;
+}
+
+#root .jf-style-add {
+  width: 100%;
+  justify-content: center;
+  border-style: dashed;
+}
+
+#root .jf-style-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+#root .jf-style-form input,
+#root .jf-style-form textarea {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bg-inset) 60%, transparent);
+  color: var(--text);
+  padding: 9px 11px;
+  font-size: 13px;
+  font-family: inherit;
+  line-height: 1.7;
+  resize: vertical;
+}
+
+#root .jf-style-form-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* ============================================================
+   版式收紧（全主题通用）
+   refine 层把工具栏定成 60px、纸页上边距 30px + 上内边距 62px，
+   三道叠起来，第一行字离顶 150px 以上。这里收到一眼能看见正文。
+   ============================================================ */
+
+#root .jf-editor-head {
+  height: 44px;
+  flex: 0 0 44px;
+  padding: 0 22px;
+}
+
+#root .jf-editor-body .jf-editor-area {
+  flex: 1 1 auto;
+  width: min(720px, 100%);
+  max-width: 720px;
+  margin: 12px auto 14px;
+  padding: 28px clamp(28px, 4vw, 52px) 48px;
+}
+
+#root .jf-editor-foot {
+  height: 26px;
+  flex: 0 0 26px;
+}
+
+/* 顶部图标：风格库入口 + 已设定时的红点 */
+#root .jf-style-entry-btn {
+  position: relative;
+}
+
+#root .jf-style-entry-btn .jf-style-dot {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--rf-amber, var(--accent));
+}
+
+/* 灵感模式：写之前先定语气 */
+#root .jf-hero-style {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 5px 2px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: color 0.18s ease;
+}
+
+#root .jf-hero-style:hover {
+  color: var(--text);
+}
+
+#root .jf-hero-style.is-set {
+  color: var(--text);
+}
+
+#root .jf-hero-style .jf-hero-style-arrow {
+  opacity: 0.35;
+  transition: opacity 0.18s ease;
+}
+
+#root .jf-hero-style:hover .jf-hero-style-arrow {
+  opacity: 0.7;
+}
+/* 编辑区右下角的装饰字（VINCENT · 1889 / 李白行吟）在窄窗口会压到正文上，压淡到"看得见但不抢字" */
+#root .jf-editor-art-caption {
+  opacity: 0.32;
+  pointer-events: none;
+}
+
+/* ============================================================
+   评模式 · 版式（全主题通用）
+   左边稿子、右边评稿人；批语由用户配置的模型生成，这里只管排版。
+   ============================================================ */
+
+.jf-body-critique {
+  grid-template-columns: 260px minmax(0, 1fr);
+}
+
+@media (max-width: 1100px) {
+  .jf-body-critique {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+}
+
+.jf-critique {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 440px;
+  background: var(--bg);
+}
+
+@media (max-width: 1280px) {
+  .jf-critique {
+    grid-template-columns: minmax(0, 1fr) 380px;
+  }
+}
+
+.jf-critique-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.jf-critique-blank {
+  max-width: 360px;
+  text-align: center;
+  padding: 32px;
+}
+
+.jf-critique-blank-seal {
+  display: inline-grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  margin-bottom: 16px;
+  border-radius: 5px;
+  background: var(--rf-red, var(--bad));
+  color: #fff;
+  font-family: var(--rf-serif, serif);
+  font-size: 22px;
+}
+
+.jf-critique-blank h2 {
+  margin: 0 0 10px;
+  font-size: 18px;
+  color: var(--text);
+}
+
+.jf-critique-blank p {
+  margin: 0 0 18px;
+  font-size: 12.5px;
+  line-height: 1.9;
+  color: var(--muted);
+}
+
+/* 左：稿子 */
+.jf-critique-doc {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 26px 0 64px;
+}
+
+.jf-critique-doc-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  width: min(720px, calc(100% - 96px));
+  margin: 0 auto 18px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.jf-critique-doc-head h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: 0.02em;
+}
+
+.jf-critique-doc-head span {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.jf-critique-text {
+  width: min(720px, calc(100% - 96px));
+  margin: 0 auto;
+  font-family: var(--rf-serif, inherit);
+}
+
+.jf-critique-sub {
+  margin: 1.6em 0 0.8em;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  text-indent: 0;
+}
+
+.jf-critique-sub:first-child {
+  margin-top: 0;
+}
+
+.jf-critique-text p {
+  margin: 0 0 1.1em;
+  font-size: 16.5px;
+  line-height: 2;
+  color: var(--text);
+  text-indent: 2em;
+  white-space: pre-wrap;
+}
+
+/* 右：评稿人 */
+.jf-critique-side {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px 20px 44px;
+  border-left: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg-elev) 55%, transparent);
+}
+
+.jf-critique-kicker {
+  margin: 0;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  color: var(--muted);
+}
+
+.jf-critique-side-head h2 {
+  margin: 4px 0 14px;
+  font-size: 17px;
+  color: var(--text);
+  letter-spacing: 0.02em;
+}
+
+.jf-critic-pick {
+  position: relative;
+}
+
+.jf-critic-current {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  cursor: pointer;
+  text-align: left;
+}
+
+.jf-critic-current:hover {
+  border-color: color-mix(in srgb, var(--text) 22%, transparent);
+}
+
+.jf-critic-seal {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 4px;
+  background: var(--rf-red, var(--bad));
+  color: #fff;
+  font-family: var(--rf-serif, serif);
+  font-size: 15px;
+}
+
+.jf-critic-id {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.jf-critic-name {
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+.jf-critic-role {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.jf-critic-chevron {
+  flex: none;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.jf-critic-menu {
+  position: absolute;
+  z-index: 30;
+  left: 0;
+  right: 0;
+  top: calc(100% + 6px);
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-elev);
+  box-shadow: 0 22px 48px -24px rgba(0, 0, 0, 0.4);
+}
+
+.jf-critic-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 6px;
+}
+
+.jf-critic-row.is-on {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.jf-critic-option {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 9px;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.jf-critic-option-name {
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.jf-critic-option-name em {
+  font-style: normal;
+  margin-left: 6px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.jf-critic-option-line {
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.jf-critic-remove {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.jf-critic-remove:hover {
+  color: var(--bad);
+}
+
+.jf-critic-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.jf-critic-form-note {
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+.jf-critic-form input,
+.jf-critic-form textarea {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  padding: 7px 9px;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.65;
+  resize: vertical;
+}
+
+.jf-critic-form input:focus,
+.jf-critic-form textarea:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--text) 30%, transparent);
+}
+
+.jf-critic-form-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.jf-critic-add {
+  width: 100%;
+  justify-content: center;
+  margin: 2px 0 6px;
+  border-style: dashed;
+  font-size: 12px;
+}
+
+.jf-critic-brief {
+  margin: 14px 0 0;
+  padding-left: 10px;
+  border-left: 1px solid var(--border);
+  font-size: 11.5px;
+  line-height: 1.9;
+  color: var(--muted);
+}
+
+.jf-critic-brief p {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.jf-critic-brief span {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+}
+
+.jf-critique-run {
+  width: 100%;
+  margin-top: 14px;
+  justify-content: center;
+  gap: 6px;
+}
+
+.jf-critique-error {
+  margin-top: 10px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--bad);
+}
+
+.jf-critique-wait {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.jf-critique-wait-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--rf-red, var(--bad));
+  animation: jf-seal-breath 1.4s ease-in-out infinite;
+}
+
+.jf-critique-result {
+  margin-top: 20px;
+}
+
+.jf-verdict {
+  margin: 0 0 12px;
+  padding-left: 12px;
+  border-left: 2px solid var(--rf-red, var(--accent));
+  font-family: var(--rf-serif, serif);
+  font-size: 16.5px;
+  line-height: 1.75;
+  color: var(--text);
+}
+
+.jf-comment {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.95;
+  color: var(--text);
+  opacity: 0.9;
+}
+
+.jf-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jf-note {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.jf-note-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.jf-note-where {
+  flex: none;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.jf-note-what {
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text);
+}
+
+.jf-note-quote {
+  margin: 6px 0 4px;
+  font-size: 12px;
+  font-style: italic;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+.jf-note-how {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--text);
+  opacity: 0.82;
+}
+
+.jf-critique-copy {
+  margin-top: 14px;
+}
+
+.jf-critique-hint {
+  margin-top: 14px;
+  font-size: 11.5px;
+  line-height: 1.85;
+  color: var(--muted);
+}
+
+/* 三档导航：旧主题的滑块改成三等分（留出左右各 2px 的内衬） */
+#root .jf-switch-thumb {
+  width: calc((100% - 4px) / 3);
+}
+
+#root .jf-switch-thumb-critique {
+  transform: translateX(200%);
+}
+
+/* 风格卡副标题：年代与身份 */
+#root .jf-style-line {
+  margin-top: -3px;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+/* ============================================================
+   设置 · 风格板块（写 / 评 两个库，全主题通用）
+   ============================================================ */
+
+.jf-lib {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.jf-lib-seg {
+  display: inline-flex;
+  gap: 2px;
+  align-self: flex-start;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-inset);
+}
+
+.jf-lib-tab {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.jf-lib-tab span {
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  opacity: 0.75;
+}
+
+.jf-lib-tab.is-on {
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.jf-lib-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.jf-lib-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.85;
+  color: var(--muted);
+}
+
+.jf-lib-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.jf-lib-group-title {
+  margin: 0 0 2px;
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+
+.jf-lib-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.jf-lib-row.is-on {
+  border-color: var(--rf-red, var(--accent));
+}
+
+.jf-lib-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.jf-lib-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.jf-lib-name {
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+.jf-lib-sub {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.jf-lib-flag {
+  padding: 0 6px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 10px;
+  color: var(--rf-red, var(--accent));
+}
+
+.jf-lib-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.75;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.jf-lib-acts {
+  flex: none;
+  display: flex;
+  gap: 4px;
+}
+
+.jf-lib-act {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 11.5px;
+}
+
+.jf-lib-del:hover {
+  color: var(--bad);
+}
+
+.jf-lib-clear {
+  align-self: flex-start;
+  font-size: 11.5px;
+}
+
+.jf-lib-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+}
+
+.jf-lib-err {
+  margin: 0;
+  font-size: 12px;
+  color: var(--bad);
+}
+
+.jf-lib-flash {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ok);
+}
+
+/* 设置里的多行输入 */
+.jf-form textarea {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.7;
+  outline: none;
+  resize: vertical;
+}
+
+.jf-form textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* 评模式侧栏标题与其右侧的“管理” */
+.jf-critique-side-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.jf-critic-manage {
+  border: 0;
+  background: none;
+  padding: 0;
+  font-size: 11.5px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.jf-critic-manage:hover {
+  color: var(--text);
+}
+
+/* 风格弹窗底部的管理入口 */
+.jf-style-manage {
+  margin-left: 10px;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: 11.5px;
+  color: var(--muted);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.jf-style-manage:hover {
+  color: var(--text);
+}
+
+/* 风格库：方格名片 */
+.jf-cardgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(206px, 1fr));
+  gap: 10px;
+}
+
+.jf-namecard {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-height: 150px;
+  padding: 13px 14px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text) 6%, var(--bg));
+  transition: border-color 160ms ease;
+}
+
+.jf-namecard:hover {
+  border-color: color-mix(in srgb, var(--text) 22%, var(--border));
+}
+
+.jf-namecard.is-on {
+  border-color: var(--rf-red, var(--accent));
+  box-shadow: inset 0 0 0 1px var(--rf-red, var(--accent));
+}
+
+.jf-namecard-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.jf-namecard-name {
+  font-family: var(--rf-serif, inherit);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text);
+}
+
+.jf-namecard-flag {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 10px;
+  color: var(--rf-red, var(--accent));
+}
+
+.jf-namecard-line {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.jf-namecard-text {
+  flex: 1;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.jf-namecard-acts {
+  display: flex;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+/* ============================================================
+   创作区纸页：素笺 / 墨砚 / 夜航 从 720 放宽到 820，
+   让正文在宽屏上不至于两侧空出太多，同时保住 40 字上下的行宽。
+   ============================================================ */
+
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"],[data-jf-theme="night"]) #root .jf-editor-body .jf-editor-area {
+  width: min(820px, 100%);
+  max-width: 820px;
+  padding-left: clamp(36px, 5vw, 64px);
+  padding-right: clamp(36px, 5vw, 64px);
+}
