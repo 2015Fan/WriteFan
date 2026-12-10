@@ -53,3 +53,7 @@ playwright-report/
 # The official plugins checked out beside the app, for the dev server
 # and the plugin flows (vite.dev-plugins.ts); a repository of its own.
 textus-plugins/
+
+# 本地调试脚本与临时产物
+.tmp-*
+启动脚本日志
