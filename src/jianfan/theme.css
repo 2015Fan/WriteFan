@@ -137,11 +137,6 @@ button:active:not(:disabled) {
   color: var(--jf-sky);
 }
 
-.jf-logo-mark {
-  display: block;
-  filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.42));
-}
-
 .jf-brand-name {
   font-family: var(--jf-serif);
   font-size: 19px;
@@ -2163,10 +2158,6 @@ html[data-jf-theme="ink"] .jf-brand-en {
   color: #93a6b8;
 }
 
-html[data-jf-theme="ink"] .jf-logo-mark {
-  filter: drop-shadow(0 3px 6px rgba(40, 90, 140, 0.18));
-}
-
 html[data-jf-theme="ink"] .jf-brand svg {
   color: #a8402f;
 }
@@ -3032,9 +3023,13 @@ html[data-jf-theme="star"] .jf-brand-en {
   color: #8b99ab;
 }
 
-html[data-jf-theme="star"] .jf-brand svg,
-html[data-jf-theme="star"] .jf-brand-seal {
+html[data-jf-theme="star"] .jf-brand svg {
   color: #d8b563;
+}
+
+html[data-jf-theme="star"] .jf-brand-mark {
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px rgba(226, 194, 118, 0.22);
 }
 
 html[data-jf-theme="star"] .jf-switch {

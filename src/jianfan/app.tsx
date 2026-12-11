@@ -37,6 +37,7 @@ import {
 import { InspireMode, type OpenedDoc } from "./inspire-mode";
 import { CritiqueMode } from "./critique-mode";
 import { countWords, rewriteChatMessages, selectionMessages, toPlainText, type EditAction } from "./inspire";
+import iconMark from "./assets/icon-mark.png";
 import { CRITIC_ACTIVE_KEY, CRITIC_PERSONAS, loadCustomCritics, saveCustomCritics, WRITER_STYLES, type CriticPersona, type StyleItem } from "./taste";
 import {
   GlyphClose,
@@ -769,9 +770,7 @@ export function App() {
     >
       <header className="jf-top">
         <div className="jf-brand">
-          <span className="jf-brand-seal" aria-hidden="true">
-            笺
-          </span>
+          <img className="jf-brand-mark" src={iconMark} alt="" aria-hidden="true" />
           <span className="jf-brand-name">笺帆</span>
           <span className="jf-brand-en">Verse Wind</span>
         </div>

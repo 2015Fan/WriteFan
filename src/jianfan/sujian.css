@@ -199,19 +199,13 @@ html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-brand {
   gap: 10px;
 }
 
-html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-brand-seal {
-  display: grid;
-  place-items: center;
+html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-brand-mark {
+  display: block;
   width: 20px;
   height: 20px;
   margin-right: 0;
-  border-radius: 4px;
-  background: var(--rf-amber);
-  color: #fbf6ec;
-  font-family: var(--rf-serif);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1;
+  border-radius: 5px;
+  object-fit: cover;
   box-shadow: none;
 }
 
@@ -347,10 +341,6 @@ html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-icon-btn:hov
 
 html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-icon-btn:disabled {
   opacity: 0.4;
-}
-
-html:is([data-jf-theme="sujian"],[data-jf-theme="moyan"]) #root .jf-logo-mark {
-  filter: none;
 }
 
 /* ---------------------------------------------------------------- 左栏 */

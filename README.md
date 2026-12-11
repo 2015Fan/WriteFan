@@ -83,7 +83,7 @@ src/jianfan/            笺帆的全部界面与写作流
   sujian.css            素笺 / 墨砚两个主题层
   styles.css theme.css refine.css   更早的三层样式（旧主题仍在用）
 src-tauri/src/jianfan.rs  文稿、连接、密钥、模型调用的后端
-src-tauri/icons/          应用图标全套（icon-source.png 为源图，make-icon.ps1 可重绘）
+src-tauri/icons/          应用图标全套（icon-art.png 母版 → make-icon.ps1 出 icon-source.png → tauri icon；make-icon.py 单独处理小尺寸与 icon.ico）
 ```
 
 ## 主题

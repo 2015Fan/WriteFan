@@ -36,32 +36,6 @@ function PixelArt({
   );
 }
 
-const SAIL = [
-  ".....c......",
-  "....ccc.....",
-  "...ccccc....",
-  "..ccccccc...",
-  ".ccccccccc..",
-  "....bbb.....",
-  "....bbb.....",
-  "....bbb.....",
-  "..ooooooo...",
-  ".ooooooooo..",
-  "..ooooooo...",
-  "...ooooo....",
-];
-
-export function LogoMark({ size = 24 }: { size?: number }) {
-  return (
-    <PixelArt
-      rows={SAIL}
-      width={size}
-      className="jf-logo-mark"
-      palette={{ c: "#8fbdd1", b: "#4f87a2", o: "#e08a52" }}
-    />
-  );
-}
-
 const SPARK = [
   "....c....",
   "...ccc...",
