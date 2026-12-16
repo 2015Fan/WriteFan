@@ -80,7 +80,15 @@ jobs:
           $portable = Join-Path $env:RUNNER_TEMP "WriteFan"
           New-Item -ItemType Directory -Force (Join-Path $portable "TextusData") | Out-Null
           Copy-Item "src-tauri/target/release/textus.exe" (Join-Path $portable "笺帆.exe")
-          Set-Content -Path (Join-Path $portable "TextusData/README.txt") -Encoding utf8 -Value "笺帆的偏好、稿件和网页视图数据都存在这个文件夹里。请把它和 笺帆.exe 放在一起；更新时把新压缩包解压覆盖本文件夹即可。"
+          $portableReadme = @(
+            "笺帆 · 便携版"
+            ""
+            "1. 双击 笺帆.exe 即可使用，不用装 Node.js，也不用开开发服务。"
+            "2. TextusData 文件夹存的是网页视图（WebView2）的数据，请和 笺帆.exe 放在一起。"
+            "3. 连接配置与偏好仍在 %APPDATA%\com.catvinci.textus\jianfan.json，稿件仍在你的文稿库目录。"
+            "4. 更新：下载新的 zip，解压覆盖本文件夹即可。"
+          )
+          Set-Content -Path (Join-Path $portable "TextusData/README.txt") -Value $portableReadme -Encoding utf8
           $zipName = "WriteFan_${version}_x64-portable.zip"
           Compress-Archive -Path (Join-Path $portable "*") -DestinationPath (Join-Path $out $zipName) -Force
 
